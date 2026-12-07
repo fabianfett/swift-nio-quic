@@ -12,7 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
+public import NIOCore
 @_spi(ProtocolProvider) import SwiftNetwork
 
 @available(anyAppleOS 27, *)
@@ -30,9 +30,11 @@ extension UInt8 {
 
 /// A QUIC packet's header.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICPacketHeader: Hashable, Sendable {
 
     /// QUIC packet header version.
+    @usableFromInline
     struct Version: Hashable, Sendable {
         private var backing: UInt32
 
@@ -50,6 +52,7 @@ struct QUICPacketHeader: Hashable, Sendable {
     }
 
     /// QUIC packet type.
+    @usableFromInline
     struct PacketType: Hashable, Sendable {
         enum Base: UInt8, Hashable {
             /// Initial packet.
@@ -160,7 +163,7 @@ struct QUICPacketHeader: Hashable, Sendable {
         }
 
         /// Initial packet.
-        static let initial = PacketType(.initial)
+        @usableFromInline static let initial = PacketType(.initial)
         /// Retry packet.
         static let retry = PacketType(.retry)
         /// Handshake packet.
@@ -168,9 +171,9 @@ struct QUICPacketHeader: Hashable, Sendable {
         /// 0-RTT packet.
         static let zeroRTT = PacketType(.zeroRTT)
         /// 1-RTT short header packet.
-        static let short = PacketType(.short)
+        @usableFromInline static let short = PacketType(.short)
         /// Version negotiation packet.
-        static let versionNegotiation = PacketType(.versionNegotiation)
+        @usableFromInline static let versionNegotiation = PacketType(.versionNegotiation)
 
         var rawValue: UInt8 {
             self.base.rawValue
@@ -178,13 +181,13 @@ struct QUICPacketHeader: Hashable, Sendable {
     }
 
     /// The type of the packet.
-    var type: PacketType
+    @usableFromInline var type: PacketType
     /// The version of the packet.
-    var version: Version?
+    @usableFromInline var version: Version?
     /// The destination connection ID of the packet.
-    var destinationConnectionID: QUICConnectionID
+    @usableFromInline var destinationConnectionID: QUICConnectionID
     /// The source connection ID of the packet.
-    var sourceConnectionID: QUICConnectionID?
+    @usableFromInline var sourceConnectionID: QUICConnectionID?
     /// The address verification token of the packet. Only present when the type is `initial`
     /// or `retry` .
     var token: [UInt8]
@@ -198,6 +201,7 @@ extension NIOCore.ByteBuffer {
     /// - Parameters:
     ///   - shortHeaderDCIDLength: The length of the destination connection ID. Required to parse short header packets.
     /// - Returns: The parsed `QUICPacketHeader` or `nil`.
+    @usableFromInline
     func parseQUICPacketHeader(
         destinationIDLength shortHeaderDCIDLength: Int
     ) -> QUICPacketHeader? {

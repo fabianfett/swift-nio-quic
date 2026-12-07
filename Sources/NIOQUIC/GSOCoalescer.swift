@@ -12,12 +12,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(CustomByteBufferAllocator) import NIOCore
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(CustomByteBufferAllocator) public import NIOCore
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// Groups an ordered burst of outbound datagrams for one peer into runs which can be sent to the
 /// kernel as a single UDP Generic Segmentation Offload write.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct GSOCoalescer: ~Copyable {
     /// The maximum number of segments to coalesce.
     var maxSegments: Int
@@ -37,6 +38,7 @@ struct GSOCoalescer: ~Copyable {
     /// A pool of `Frame`s.
     private let framePool: FramePool
 
+    @usableFromInline
     init(
         remoteAddress: SocketAddress,
         framePool: FramePool,
@@ -54,14 +56,17 @@ struct GSOCoalescer: ~Copyable {
         self.framePool = framePool
     }
 
+    @usableFromInline
     var isEmpty: Bool {
         self.frames.isEmpty
     }
 
+    @usableFromInline
     mutating func finalizeAllFramesAsFailed() {
         self.frames.finalizeAllFramesAsFailed()
     }
 
+    @usableFromInline
     mutating func append(frames: consuming FrameArray) {
         self.frames.add(frames: frames)
     }
@@ -76,6 +81,7 @@ struct GSOCoalescer: ~Copyable {
     }
 
     /// Removes and returns the next run of pending datagrams, or `nil` if there are none left.
+    @usableFromInline
     mutating func next() -> AddressedEnvelope<ByteBuffer>? {
         // Drop leading empty frames (if they exist.)
         while !self.frames.isEmpty, self.frames.peekFirstFrame({ $0.unclaimedLength }) == 0 {

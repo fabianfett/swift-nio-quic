@@ -108,6 +108,7 @@ public struct InitialPacketSize: Sendable, Hashable {
     ///
     /// - Parameter clientInitialSize: The size of the datagram that carried the client's first
     ///   Initial packet, or `nil` on the client.
+    @usableFromInline
     func size(forClientInitial clientInitialSize: Int?) -> Int {
         switch self.kind {
         case .fixed(let size):

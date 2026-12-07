@@ -13,7 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 import BasicContainers
-@_spi(ProtocolProvider) import SwiftNetwork
+@_spi(ProtocolProvider) public import SwiftNetwork
 
 /// A pool of `Frame`s.
 ///
@@ -22,6 +22,7 @@ import BasicContainers
 /// many of each category size can be stored at a given time. This avoids situations where bursty
 /// traffic results in the pool overcomitting memory indefinitely.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class FramePool {
     private var smallStorage: BufferPool
     private var largeStorage: BufferPool
@@ -56,6 +57,7 @@ final class FramePool {
         self.largeStorage.count
     }
 
+    @usableFromInline
     static func makePool(forGSO gso: Bool) -> Self {
         Self(
             // Small frames are approx MSS sized.
@@ -133,6 +135,7 @@ final class FramePool {
     ///
     /// - Parameter minimumSize: The minimum size of the frame to take or create.
     /// - Returns: A frame.
+    @usableFromInline
     func takeOrCreateFrame(minimumSize: Int) -> Frame {
         if let frame = self.takeFrame(minimumSize: minimumSize) {
             return frame

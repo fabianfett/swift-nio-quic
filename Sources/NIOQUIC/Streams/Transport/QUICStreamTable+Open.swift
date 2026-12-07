@@ -12,8 +12,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import NIOQUICHelpers
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 @available(anyAppleOS 27, *)
 extension QUICStreamTable where Consumer: ~Copyable {
@@ -28,6 +28,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// - Returns: The handle for the new stream.
     /// - Throws: If the type is not one this endpoint may initiate, the table is closed, the table
     ///   has no opener, or the stack refused the flow, in which case `state` is destroyed.
+    @inlinable
     func open(_ type: QUICStreamType, state: consuming Consumer.StreamState) throws -> QUICStreamHandle {
         if type.isClientInitiated && self.role == .server {
             throw QUICError.invalidStreamTypeForRole

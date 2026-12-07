@@ -19,6 +19,7 @@ public import NIOQUICHelpers
 /// Internal type to abstract away the `Output` type of the multiplexer. This means we are going through an existential
 /// in the `QUICChannelStreamHandler` when yielding a new `Channel`. However, this is okay for now otherwise
 /// we would need to make the handler generic as well.
+@usableFromInline
 protocol StreamMultiplexerContinuation: Sendable {
     /// We have to do a bit of an awkward dance here to carry the `Output` between the initializer and the continuation where
     /// we yield to. That's why we are using `Any` here to avoid making the handler generic.
@@ -54,10 +55,12 @@ public struct QUICConnection<Output: Sendable>: Sendable, StreamMultiplexerConti
         self.inboundStreamsContinuation = continuation
     }
 
+    @usableFromInline
     func initialize(channel: any Channel) -> EventLoopFuture<any Sendable> {
         self.inboundStreamInitializer(channel).map { $0 }
     }
 
+    @usableFromInline
     func yield(output: any Sendable, channel: any Channel) {
         let result = self.inboundStreamsContinuation.yield(output as! Output)
         switch result {
@@ -76,6 +79,7 @@ public struct QUICConnection<Output: Sendable>: Sendable, StreamMultiplexerConti
         }
     }
 
+    @usableFromInline
     func finish() {
         self.inboundStreamsContinuation.finish()
     }

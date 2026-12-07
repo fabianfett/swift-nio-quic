@@ -13,6 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICConnectionIDRegistrar {
     /// Associate `newID` with the connection this registrar belongs to.
     ///
@@ -39,10 +40,12 @@ protocol QUICConnectionIDRegistrar {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
+    @usableFromInline
     enum ConnectionIDRegistrar: QUICConnectionIDRegistrar {
         case live(QUICHandler<Consumer>.RegistrarView)
         case test(any QUICConnectionIDRegistrar)
 
+        @inlinable
         func associate(_ newID: QUICConnectionID) -> Bool {
             switch self {
             case .live(let registrar):
@@ -52,6 +55,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
             }
         }
 
+        @inlinable
         func retire(_ connectionID: QUICConnectionID) -> Bool {
             switch self {
             case .live(let registrar):
@@ -61,6 +65,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
             }
         }
 
+        @inlinable
         func generateID() -> QUICConnectionID {
             switch self {
             case .live(let registrar):

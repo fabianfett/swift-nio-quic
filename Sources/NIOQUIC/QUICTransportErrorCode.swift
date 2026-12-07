@@ -12,6 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+@usableFromInline
 enum QUICTransportErrorCode: Int64, Hashable, Sendable {
     case noError = 0x0000
     case internalError = 0x0001

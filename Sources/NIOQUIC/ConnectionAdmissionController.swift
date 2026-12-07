@@ -27,9 +27,11 @@ import NIOCore
 /// connection `acceptNewConnection()` admits.
 ///
 /// Confined to the event loop of the owning `QUICHandler`; not `Sendable`.
+@usableFromInline
 struct ConnectionAdmissionController: ~Copyable {
 
     /// Inform why a connection was dropped.
+    @usableFromInline
     enum DropReason: Equatable {
         case activeLimitReached
         case handshakeLimitReached
@@ -37,6 +39,7 @@ struct ConnectionAdmissionController: ~Copyable {
     }
 
     /// Result type for `acceptNewConnection()`.
+    @usableFromInline
     enum Decision: Equatable {
         case accept
         case drop(_ reason: DropReason)
@@ -102,6 +105,7 @@ struct ConnectionAdmissionController: ~Copyable {
     ///
     /// - Returns `Decision.accept` if a connection can be accepted (this will consume the respective slots)
     ///     or `Decision.drop` when a connection limit was reached.
+    @usableFromInline
     mutating func acceptNewConnection() -> Decision {
         if let activeLimit = self.activeLimit, self.activeCount >= activeLimit {
             return .drop(.activeLimitReached)
@@ -118,12 +122,14 @@ struct ConnectionAdmissionController: ~Copyable {
     }
 
     /// Call when the connection's handshake completes or the connection closes.
+    @usableFromInline
     mutating func finishedHandshake() {
         assert(self.handshakeCount > 0)
         self.handshakeCount -= 1
     }
 
     /// Call when the connection closes.
+    @usableFromInline
     mutating func closingConnection() {
         assert(self.activeCount > 0)
         self.activeCount -= 1

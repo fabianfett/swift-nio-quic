@@ -12,9 +12,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Logging
-import NIOCore
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import Logging
+public import NIOCore
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 #if canImport(Darwin)
 import Darwin
@@ -32,25 +32,36 @@ import Musl
 /// and be addressable as a protocol instance; the connection which owns it talks to it only
 /// through `QUICDatagramProtocol`.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class QUICDatagramTransport<Consumer: QUICStreamConsumer & ~Copyable>: ExternalInboundDatagramLinkage {
 
+    @usableFromInline
     internal var identifier: InstanceIdentifier
-    internal var eventManager = ProtocolEventManager()
+    @usableFromInline
+    internal var eventManager: ProtocolEventManager
     /// The datagram flow this transport sends and receives on. Replaced with a live linkage by
     /// `invokeAttachLowerProtocol` once the flow has been attached.
-    internal var lower: BaseOutboundDatagramLinkage = .init()
+    @usableFromInline
+    internal var lower: BaseOutboundDatagramLinkage
+    @usableFromInline
     internal var context: SwiftNetwork.NetworkContext
 
+    @usableFromInline
     internal var logPrefix: String
+    @usableFromInline
     internal let logger: Logger
 
     /// Datagrams written since the last successful `flush()`.
-    private var bufferedDatagrams: TinyArray<ByteBuffer> = []
+    @usableFromInline
+    internal var bufferedDatagrams: TinyArray<ByteBuffer>
 
     /// The connection notified of inbound datagrams and errors.
-    private var reader: SwiftNetworkQUICConnection<Consumer>?
-    private let callouts: QUICCallouts
+    @usableFromInline
+    internal var reader: SwiftNetworkQUICConnection<Consumer>?
+    @usableFromInline
+    internal let callouts: QUICCallouts
 
+    @inlinable
     init(
         role: Role,
         logger: Logger,
@@ -58,6 +69,11 @@ final class QUICDatagramTransport<Consumer: QUICStreamConsumer & ~Copyable>: Ext
         callouts: QUICCallouts,
         in eventContext: inout NetworkContext.EventContext
     ) {
+        // Assigned here rather than as initial values: those are separate, unspecialized functions
+        // of the generic class.
+        self.eventManager = ProtocolEventManager()
+        self.lower = .init()
+        self.bufferedDatagrams = []
         self.logPrefix = "[\(role.description)][DatagramTransport]"
         self.logger = logger
         self.context = context
@@ -65,6 +81,7 @@ final class QUICDatagramTransport<Consumer: QUICStreamConsumer & ~Copyable>: Ext
         self.identifier = InstanceIdentifier(eventManager: &self.eventManager, in: &eventContext)
     }
 
+    @inlinable
     func log(_ message: @autoclosure () -> String) {
         #if DEBUG
         self.logger.trace("\(self.logPrefix) \(message())")
@@ -83,12 +100,14 @@ extension QUICDatagramTransport: QUICDatagramProtocol where Consumer: ~Copyable 
     /// be dropped later. SwiftNetwork enforces the real on-the-wire size at packetization (the
     /// peer's `max_datagram_frame_size` and the path MTU), so this method does not itself
     /// reject oversized datagrams.
+    @inlinable
     func write(datagram: NIOCore.ByteBuffer) -> Bool {
         self.bufferedDatagrams.append(datagram)
         return true
     }
 
     /// Sends all buffered datagrams if the flow is connected.
+    @inlinable
     func flush(in eventContext: inout NetworkContext.EventContext) {
         guard self.bufferedDatagrams.count > 0, self.lower.protocolIsConnected(in: &eventContext) else {
             return
@@ -113,6 +132,7 @@ extension QUICDatagramTransport: QUICDatagramProtocol where Consumer: ~Copyable 
     }
 
     /// Clears the reader and detaches the underlying flow.
+    @inlinable
     func close(in eventContext: inout NetworkContext.EventContext) {
         // Log dropped datagrams.
         if !self.bufferedDatagrams.isEmpty {
@@ -136,6 +156,7 @@ extension QUICDatagramTransport: QUICDatagramProtocol where Consumer: ~Copyable 
     /// Register the connection which owns this transport as its reader.
     ///
     /// This can only hold one endpoint. Each call overwrite the previously set reader.
+    @inlinable
     func setReader(connection: SwiftNetworkQUICConnection<Consumer>) {
         self.reader = connection
     }
@@ -145,6 +166,7 @@ extension QUICDatagramTransport: QUICDatagramProtocol where Consumer: ~Copyable 
 extension QUICDatagramTransport where Consumer: ~Copyable {
     /// Drains all datagrams currently available on the flow and forwards each to the reader.
     /// Does nothing if no reader has been set.
+    @inlinable
     func handleInboundDataAvailableEvent(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -187,6 +209,7 @@ extension QUICDatagramTransport where Consumer: ~Copyable {
     /// Receives the datagram flow's linkage, delivered synchronously from inside
     /// `attachDatagramFlow`'s call to `invokeAttachUpperProtocolToNewFlow`,
     /// and completes the pairing.
+    @usableFromInline
     func invokeAttachLowerProtocol(
         _ lowerProtocol: BaseOutboundDatagramLinkage,
         remote: SwiftNetwork.Endpoint?,
@@ -204,6 +227,7 @@ extension QUICDatagramTransport where Consumer: ~Copyable {
         )
     }
 
+    @inlinable
     func handleOutboundRoomAvailableEvent(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -211,11 +235,13 @@ extension QUICDatagramTransport where Consumer: ~Copyable {
         // nop
     }
 
+    @inlinable
     func handleConnectedEvent(for instance: InstanceIdentifier, in eventContext: inout NetworkContext.EventContext) {
         log("received connected event")
         // Defer connection-level handling to `SwiftNetworkQUICConnection`.
     }
 
+    @inlinable
     func handleDisconnectedEvent(
         error: SwiftNetwork.NetworkError?,
         for instance: InstanceIdentifier,
@@ -225,6 +251,7 @@ extension QUICDatagramTransport where Consumer: ~Copyable {
         // Defer connection-level handling to `SwiftNetworkQUICConnection`.
     }
 
+    @inlinable
     func handleNetworkProtocolEvent(
         event: SwiftNetwork.NetworkProtocolEvent,
         for instance: InstanceIdentifier,

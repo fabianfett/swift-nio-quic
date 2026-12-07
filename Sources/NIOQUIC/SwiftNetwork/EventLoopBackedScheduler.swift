@@ -12,10 +12,11 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
-@_spi(ProtocolProvider) @_spi(Essentials) import SwiftNetwork
+public import NIOCore
+@_spi(ProtocolProvider) @_spi(Essentials) public import SwiftNetwork
 
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class EventLoopBackedScheduler: NetworkContext.Scheduler {
     struct Wakeup {
         /// When the task is due.
@@ -47,6 +48,7 @@ final class EventLoopBackedScheduler: NetworkContext.Scheduler {
         }
     }
 
+    @usableFromInline
     internal var runningInScheduler: Bool {
         self.eventLoop.inEventLoop
     }
@@ -57,15 +59,18 @@ final class EventLoopBackedScheduler: NetworkContext.Scheduler {
     /// tasks it schedules here, so they run after each one.
     private let callouts: QUICCallouts
 
+    @usableFromInline
     var now: NetworkClock.Instant {
         .zero + .nanoseconds(self.eventLoop.now.uptimeNanoseconds)
     }
 
     /// NIO has a single clock, so there is no offset between the continuous and absolute clocks.
+    @usableFromInline
     var nowAbsolute: NetworkClock.Instant {
         self.now
     }
 
+    @usableFromInline
     internal init(eventLoop: any EventLoop, callouts: QUICCallouts) {
         self.eventLoop = eventLoop
         self.callouts = callouts
@@ -78,6 +83,7 @@ final class EventLoopBackedScheduler: NetworkContext.Scheduler {
         }
     }
 
+    @usableFromInline
     func runImmediate(_ task: @escaping (() -> Void)) {
         let callouts = self.callouts
         let stackTask = { callouts.runStackTask(task) }
@@ -96,6 +102,7 @@ final class EventLoopBackedScheduler: NetworkContext.Scheduler {
 
     /// Schedules `task` to run no sooner than `milliseconds` from now, replacing whatever `reference`
     /// was last scheduled with.
+    @usableFromInline
     func schedule(
         _ task: @escaping (() -> Void),
         after milliseconds: SwiftNetwork.NetworkDuration,
@@ -151,6 +158,7 @@ final class EventLoopBackedScheduler: NetworkContext.Scheduler {
         return keepWakeup
     }
 
+    @usableFromInline
     func unschedule(reference: SwiftNetwork.TimerReference) {
         let wakeup = self.wakeups.removeValue(forKey: reference)
         wakeup?.scheduled.callback.cancel()

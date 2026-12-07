@@ -12,8 +12,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
-@_spi(Essentials) import SwiftNetwork
+public import NIOCore
+@_spi(Essentials) public import SwiftNetwork
 
 /// The datagram transport interface `SwiftNetworkQUICConnection` writes to and reads from.
 ///
@@ -21,6 +21,7 @@ import NIOCore
 /// `QUICDatagramTransport` directly: production code is backed by `QUICDatagramTransport`, while
 /// tests can install a test double.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICDatagramProtocol<Connection> {
     associatedtype Connection: AnyObject
 
@@ -50,6 +51,7 @@ protocol QUICDatagramProtocol<Connection> {
 extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// The connection's datagram transport, either the real SwiftNetwork-backed flow
     /// (statically dispatched) or an existential test conformance.
+    @usableFromInline
     enum DatagramTransport {
         case live(QUICDatagramTransport<Consumer>)
         case test(any QUICDatagramProtocol<SwiftNetworkQUICConnection<Consumer>>)
@@ -58,6 +60,7 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension SwiftNetworkQUICConnection.DatagramTransport: QUICDatagramProtocol where Consumer: ~Copyable {
+    @inlinable
     func write(datagram: ByteBuffer) -> Bool {
         switch self {
         case .live(let transport):
@@ -67,6 +70,7 @@ extension SwiftNetworkQUICConnection.DatagramTransport: QUICDatagramProtocol whe
         }
     }
 
+    @inlinable
     func flush(in eventContext: inout NetworkContext.EventContext) {
         switch self {
         case .live(let transport):
@@ -76,6 +80,7 @@ extension SwiftNetworkQUICConnection.DatagramTransport: QUICDatagramProtocol whe
         }
     }
 
+    @inlinable
     func close(in eventContext: inout NetworkContext.EventContext) {
         switch self {
         case .live(let transport):
@@ -85,6 +90,7 @@ extension SwiftNetworkQUICConnection.DatagramTransport: QUICDatagramProtocol whe
         }
     }
 
+    @inlinable
     func setReader(connection: SwiftNetworkQUICConnection<Consumer>) {
         switch self {
         case .live(let transport):

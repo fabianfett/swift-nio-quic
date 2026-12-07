@@ -12,13 +12,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Logging
+public import Logging
 public import NIOCore
 
 /// Internal type to abstract away the `Output` type of the multiplexer. This means we are going through an existential
 /// in the `QUICHandler` when yielding a new `Channel`. However, this is okay for now otherwise
 /// we would need to make the handler generic as well.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol ConnectionMultiplexerContinuation<ConnectionChannel>: Sendable {
     associatedtype ConnectionChannel: AnyObject
 
@@ -79,6 +80,7 @@ extension QUICHandler where Consumer: ~Copyable {
             self.inboundConnectionsContinuation = continuation
         }
 
+        @usableFromInline
         func initialize(
             channel: QUICConnectionChannel<Consumer>,
             logger: Logger
@@ -93,10 +95,12 @@ extension QUICHandler where Consumer: ~Copyable {
             }
         }
 
+        @usableFromInline
         func yield(connection: any Sendable) {
             self.inboundConnectionsContinuation.yield(connection as! QUICConnection<Output>)
         }
 
+        @usableFromInline
         func finish() {
             self.inboundConnectionsContinuation.finish()
         }

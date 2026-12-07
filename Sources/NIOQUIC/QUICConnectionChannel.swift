@@ -12,15 +12,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-import DequeModule
-import NIOCore
-import NIOQUICHelpers
-import Synchronization
+public import DequeModule
+public import NIOCore
+public import NIOQUICHelpers
+public import Synchronization
 
 import struct NIOConcurrencyHelpers.NIOLockedValueBox
 
 /// A channel for a QUIC connection.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class QUICConnectionChannel<Consumer: QUICStreamConsumer & ~Copyable>: @unchecked Sendable {
     // @unchecked because of the IUO ChannelPipeline, which is never mutated after `init`.
     // The `ChannelPipeline` breaks the retain cycle between it and this channel.
@@ -38,77 +39,99 @@ final class QUICConnectionChannel<Consumer: QUICStreamConsumer & ~Copyable>: @un
     /// The pipeline associated with this channel.
     ///
     /// See the note above about the `!`.
-    private var _pipeline: ChannelPipeline!
+    @usableFromInline
+    internal var _pipeline: ChannelPipeline!
 
     /// Completed when the channel is closed. Provides `closeFuture` for the `Channel` API.
-    private let closePromise: EventLoopPromise<Void>
+    @usableFromInline
+    internal let closePromise: EventLoopPromise<Void>
 
     /// The address of the local peer.
-    private let _localAddress: SocketAddress
+    @usableFromInline
+    internal let _localAddress: SocketAddress
 
     /// The address of the remote peer, which follows the connection's active path.
-    private let _remoteAddress: SendableAddress
+    @usableFromInline
+    internal let _remoteAddress: SendableAddress
 
     /// Whether the `Channel` is currently writable.
-    private let _isWritable: Atomic<Bool>
+    @usableFromInline
+    internal let _isWritable: Atomic<Bool>
 
     /// Whether the `Channel` is currently active.
-    private let _isActive: Atomic<Bool>
+    @usableFromInline
+    internal let _isActive: Atomic<Bool>
 
     /// Whether this connection is for a server.
-    private let isServer: Bool
+    @usableFromInline
+    internal let isServer: Bool
 
     // MARK: - Event-loop local state
 
     // **IMPORTANT:** see note at the top of this class about these fields.
 
     /// The underlying SwiftNetwork-backed QUIC connection.
-    private let _connection: Connection
+    @usableFromInline
+    internal let _connection: Connection
 
     /// A registrar for connection IDs.
-    private let _registrar: ConnectionIDRegistrar
+    @usableFromInline
+    internal let _registrar: ConnectionIDRegistrar
 
     /// A view into the QUIC handler in the UDP channel, for outbound operations.
-    private let _transport: Transport
+    @usableFromInline
+    internal let _transport: Transport
 
     /// The lifecycle state machine for the channel.
-    private var _lifecycle: QUICConnectionChannelLifecycle
+    @usableFromInline
+    internal var _lifecycle: QUICConnectionChannelLifecycle
 
     /// Initializer for inbound streams.
-    private var _streamInitializer: QUICInboundStreamInitializer?
+    @usableFromInline
+    internal var _streamInitializer: QUICInboundStreamInitializer?
 
     /// The consumer servicing this connection's streams, or nil is stream channels are used.
-    private var _consumer: Consumer?
+    @usableFromInline
+    internal var _consumer: Consumer?
 
     /// The connection's stream table, or nil if stream channels are used.
-    private var _table: QUICStreamTable<Consumer>?
+    @usableFromInline
+    internal var _table: QUICStreamTable<Consumer>?
 
     /// Promise to complete when the channel becomes active (or closed if never active).
-    private var _readyPromise: EventLoopPromise<Void>?
+    @usableFromInline
+    internal var _readyPromise: EventLoopPromise<Void>?
 
     /// Promise to complete when the connection is established (or closed if never connected).
-    private var _handshakePromise: EventLoopPromise<Void>?
+    @usableFromInline
+    internal var _handshakePromise: EventLoopPromise<Void>?
 
     /// Whether auto-read is enabled on this channel.
-    private var _autoRead: Bool
+    @usableFromInline
+    internal var _autoRead: Bool
 
     /// Whether the channel is allowed to drain the output from the connection.
-    private var _isAllowedToDrain: Bool
+    @usableFromInline
+    internal var _isAllowedToDrain: Bool
 
     /// Whether the channel is currently in a read loop.
-    private var _inReadLoop: Bool
+    @usableFromInline
+    internal var _inReadLoop: Bool
 
     /// A queue of streams pushed to the channel by the underlying connection. These are dequeued
     /// at the end of the parent channel's read loop (in `_parentChannelReadComplete`).
-    private var _pendingStreams: Deque<(QUICStreamID, QUICChannelStreamHandler)>
+    @usableFromInline
+    internal var _pendingStreams: Deque<(QUICStreamID, QUICChannelStreamHandler)>
 
     /// This flag tracks if QUIC datagrams were forwarded inbound on the connection channel during
     /// this tick. Part of the responsibility of the `QUICConnectionChannel` is accepting datagrams
     /// from SwiftNetwork and sending them on the connection channel. At the end of a tick, it should
     /// only fire `channelReadComplete` after sending datagrams.
-    private var _readDatagramsInThisTick: Bool
+    @usableFromInline
+    internal var _readDatagramsInThisTick: Bool
 
     /// The negotiation state of the QUIC datagram extension (RFC 9221) for the connection.
+    @usableFromInline
     enum DatagramNegotiation {
         /// The peer's `max_datagram_frame_size` transport parameter is not yet known.
         /// Early writes are buffered until the peer's advertisement is received.
@@ -120,19 +143,24 @@ final class QUICConnectionChannel<Consumer: QUICStreamConsumer & ~Copyable>: @un
     }
 
     /// The negotiation state of the QUIC datagram extension (RFC 9221).
-    private var _datagramNegotiation: DatagramNegotiation
+    @usableFromInline
+    internal var _datagramNegotiation: DatagramNegotiation
 
     // MARK: - Channel API
 
     /// The parent `Channel` (i.e. the UDP channel).
+    @usableFromInline
     let parent: (any Channel)?
 
     /// The `EventLoop` the channel is bound to (identical to `parent.eventLoop`).
+    @usableFromInline
     let eventLoop: any EventLoop
 
     /// A `ByteBuffer` allocator.
+    @usableFromInline
     let allocator: ByteBufferAllocator
 
+    @inlinable
     init(
         udpChannel: any Channel,
         connection: Connection,
@@ -179,6 +207,7 @@ final class QUICConnectionChannel<Consumer: QUICStreamConsumer & ~Copyable>: @un
 }
 
 @available(anyAppleOS 27, *)
+@usableFromInline
 enum QUICInboundStreamInitializer {
     /// Hand new streams to a multiplexer continuation. Used by the typed-output
     /// `QUICConnection<Output>` path.
@@ -191,34 +220,42 @@ enum QUICInboundStreamInitializer {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
+    @inlinable
     var closeFuture: EventLoopFuture<Void> {
         self.closePromise.futureResult
     }
 
+    @inlinable
     var pipeline: ChannelPipeline {
         self._pipeline
     }
 
+    @inlinable
     var localAddress: SocketAddress? {
         self._localAddress
     }
 
+    @inlinable
     var remoteAddress: SocketAddress? {
         self._remoteAddress.value
     }
 
+    @inlinable
     var isWritable: Bool {
         self._isWritable.load(ordering: .acquiring)
     }
 
+    @inlinable
     var isActive: Bool {
         self._isActive.load(ordering: .acquiring)
     }
 
+    @inlinable
     var _channelCore: any ChannelCore {
         self
     }
 
+    @usableFromInline
     func setOption<Option: ChannelOption>(
         _ option: Option,
         value: Option.Value
@@ -234,6 +271,7 @@ extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
         }
     }
 
+    @usableFromInline
     func getOption<Option: ChannelOption>(_ option: Option) -> EventLoopFuture<Option.Value> {
         if self.eventLoop.inEventLoop {
             return self.eventLoop.makeCompletedFuture {
@@ -246,14 +284,17 @@ extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
         }
     }
 
+    @usableFromInline
     struct SyncOptions: NIOSynchronousChannelOptions {
         fileprivate let channel: QUICConnectionChannel
 
-        fileprivate init(_ channel: QUICConnectionChannel) {
+        @usableFromInline
+        internal init(_ channel: QUICConnectionChannel) {
             channel.eventLoop.assertInEventLoop()
             self.channel = channel
         }
 
+        @usableFromInline
         func getOption<Option: ChannelOption>(_ option: Option) throws -> Option.Value {
             switch option {
             case is ChannelOptions.Types.AutoReadOption:
@@ -263,6 +304,7 @@ extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
             }
         }
 
+        @usableFromInline
         func setOption<Option: ChannelOption>(_ option: Option, value: Option.Value) throws {
             switch option {
             case is ChannelOptions.Types.AutoReadOption:
@@ -273,13 +315,15 @@ extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
         }
     }
 
+    @inlinable
     var syncOptions: (any NIOSynchronousChannelOptions)? {
         self._syncOptions
     }
 
     // Typed version of `syncOptions`, used within the channel. The erased version above
     // is a `Channel` protocol requirement.
-    private var _syncOptions: SyncOptions {
+    @usableFromInline
+    internal var _syncOptions: SyncOptions {
         SyncOptions(self)
     }
 }
@@ -288,46 +332,55 @@ extension QUICConnectionChannel: Channel where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel: ChannelCore where Consumer: ~Copyable {
+    @inlinable
     func localAddress0() throws -> SocketAddress {
         self.eventLoop.assertInEventLoop()
         return self._localAddress
     }
 
+    @inlinable
     func remoteAddress0() throws -> SocketAddress {
         self.eventLoop.assertInEventLoop()
         return self._remoteAddress.value
     }
 
+    @inlinable
     func register0(promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
         promise?.succeed()
     }
 
+    @inlinable
     func bind0(to: SocketAddress, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
         promise?.fail(ChannelError.operationUnsupported)
     }
 
+    @inlinable
     func connect0(to: SocketAddress, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
         promise?.fail(ChannelError.operationUnsupported)
     }
 
+    @inlinable
     func write0(_ data: NIOAny, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
         self._writeDatagram(self.unwrapData(data, as: ByteBuffer.self), promise: promise)
     }
 
+    @inlinable
     func flush0() {
         self.eventLoop.assertInEventLoop()
         self._flushDatagrams()
     }
 
+    @inlinable
     func read0() {
         self.eventLoop.assertInEventLoop()
         self._transport.read()
     }
 
+    @usableFromInline
     func close0(error: any Error, mode: CloseMode, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
 
@@ -339,6 +392,7 @@ extension QUICConnectionChannel: ChannelCore where Consumer: ~Copyable {
         )
     }
 
+    @usableFromInline
     func triggerUserOutboundEvent0(_ event: Any, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
 
@@ -384,10 +438,12 @@ extension QUICConnectionChannel: ChannelCore where Consumer: ~Copyable {
         }
     }
 
+    @inlinable
     func channelRead0(_ data: NIOAny) {
         // Unhandled read, drop it.
     }
 
+    @inlinable
     func errorCaught0(error: any Error) {
         // Unhandled error, drop it.
     }
@@ -402,19 +458,24 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// The channel acts as the connections delegate and is notified of various lifecycle events
     /// such as becoming connected and disconeccted, in addition to new streams being openened
     /// and needing the channel to callback to drain new output.
+    @usableFromInline
     struct ConnectionView {
-        private let _channel: QUICConnectionChannel
+        @usableFromInline
+        internal let _channel: QUICConnectionChannel
 
+        @inlinable
         var channel: any Channel {
             self._channel
         }
 
+        @inlinable
         init(_ channel: QUICConnectionChannel) {
             channel.eventLoop.assertInEventLoop()
             self._channel = channel
         }
     }
 
+    @inlinable
     var connectionView: ConnectionView {
         ConnectionView(self)
     }
@@ -431,6 +492,7 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     ///
     /// Called with the event context held, so it must only update the routing table. The
     /// connection then reports a successful association with ``connectionIDAssociated(_:)``.
+    @inlinable
     func associate(_ newID: QUICConnectionID) -> Bool {
         self._channel._registrar.associate(newID)
     }
@@ -439,6 +501,7 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     ///
     /// Called with the event context held, so it must only update the routing table. The
     /// connection then reports a successful retirement with ``connectionIDRetired(_:)``.
+    @inlinable
     func retire(_ id: QUICConnectionID) -> Bool {
         self._channel._registrar.retire(id)
     }
@@ -454,12 +517,14 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     }
 
     /// Generate a new connection ID for the connection.
+    @inlinable
     func generateID() -> QUICConnectionID {
         self._channel._registrar.generateID()
     }
 
     /// Notifies the connection that it should call back into the connection and drain its output
     /// buffer. This is used for tests.
+    @inlinable
     func drainOutboundAndReconcileLifecycle() {
         self._channel.drainAndReconcileLifecycle()
     }
@@ -467,6 +532,7 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     /// Notifies the connection that it should call back into the connection and drain its output
     /// buffer. Runs on the next event loop tick to avoid reentrancy. This is used for out-of-band
     /// writes.
+    @inlinable
     func drainOutbound() {
         self._channel.eventLoop.assumeIsolated().execute {
             self._channel.drainAndReconcileLifecycle()
@@ -475,6 +541,7 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
 
     /// Drains the stream table from outside of a read-loop (waiting until the next read might not
     /// happen for some time.)
+    @inlinable
     func drainStreams() {
         // Runs on the next loop tick to avoid re-entering SwiftNetwork.
         self._channel.eventLoop.assumeIsolated().execute {
@@ -486,17 +553,20 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     ///
     /// - Parameter peerMaxDatagramFrameSize: The peer's advertised `max_datagram_frame_size`
     ///   or `0` if the peer does not accept datagrams.
+    @inlinable
     func handshakeCompleted(peerMaxDatagramFrameSize: Int) {
         self._channel._connectionActivated(peerMaxDatagramFrameSize: peerMaxDatagramFrameSize)
     }
 
     /// A datagram was received from the peer; fire it as a `channelRead`.
+    @inlinable
     func datagramRead(_ datagram: ByteBuffer) {
         self._channel._readDatagramsInThisTick = true
         self._channel.pipeline.syncOperations.fireChannelRead(NIOAny(datagram))
     }
 
     /// The connection's datagram flow failed; fire the error into the pipeline.
+    @inlinable
     func datagramError(_ error: any Error) {
         self._channel.pipeline.syncOperations.fireErrorCaught(error)
     }
@@ -507,6 +577,7 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
     /// ``QUICConnectionProtocol/close(isApplicationClose:errorCode:reason:)`` instead.
     ///
     /// - Parameter error: The close error, or `nil` for a clean close.
+    @inlinable
     func connectionClosed(error: (any Error)?) {
         self._channel._connectionClosed(error: error)
     }
@@ -526,15 +597,19 @@ extension QUICConnectionChannel.ConnectionView where Consumer: ~Copyable {
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
     /// A view of the channel used by the transport (i.e. UDP channel).
+    @usableFromInline
     struct TransportView {
-        private let channel: QUICConnectionChannel
+        @usableFromInline
+        internal let channel: QUICConnectionChannel
 
+        @inlinable
         init(_ channel: QUICConnectionChannel) {
             channel.eventLoop.assertInEventLoop()
             self.channel = channel
         }
     }
 
+    @inlinable
     var transportView: TransportView {
         TransportView(self)
     }
@@ -558,6 +633,7 @@ extension QUICConnectionChannel.TransportView where Consumer: ~Copyable {
     ///
     /// The `handshakePromise` is only completed when the handshake has completed.
     /// on both sides.
+    @inlinable
     func initialize(
         readyPromise: EventLoopPromise<Void>?,
         handshakePromise: EventLoopPromise<Void>?,
@@ -585,7 +661,8 @@ extension QUICConnectionChannel.TransportView where Consumer: ~Copyable {
             }
     }
 
-    private func _initializerCompleted(
+    @inlinable
+    internal func _initializerCompleted(
         result: Result<Void, any Error>,
         readyPromise: EventLoopPromise<Void>?
     ) {
@@ -617,26 +694,32 @@ extension QUICConnectionChannel.TransportView where Consumer: ~Copyable {
 
     /// Returns whether the read caused the channel to enter a read loop.
     @discardableResult
+    @inlinable
     func parentChannelRead(_ envelope: AddressedEnvelope<ByteBuffer>) -> Bool {
         self.channel._parentChannelRead(envelope)
     }
 
+    @inlinable
     func parentChannelReadComplete() {
         self.channel._parentChannelReadComplete()
     }
 
+    @usableFromInline
     func parentChannelInactive() {
         self.channel._parentChannelBecameInactive()
     }
 
+    @inlinable
     func parentChannelWritabilityChanged(to isWritable: Bool) {
         self.channel._parentChannelWritabilityChanged(to: isWritable)
     }
 
+    @usableFromInline
     func parentChannelUserInboundEventTriggered(_ event: Any) {
         self.channel._parentChannelUserInboundEvent(event)
     }
 
+    @usableFromInline
     func shutdown(promise: EventLoopPromise<Void>?) {
         self.channel._parentInvokedShutdown(promise: promise)
     }
@@ -645,6 +728,7 @@ extension QUICConnectionChannel.TransportView where Consumer: ~Copyable {
     ///
     /// Skips waiting for the QUIC close handshake or for per-stream close futures; used when
     /// a graceful shutdown overran its deadline.
+    @usableFromInline
     func forceClose() {
         self.channel._forceClose()
     }
@@ -654,13 +738,15 @@ extension QUICConnectionChannel.TransportView where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
-    private func _connectionActivated(peerMaxDatagramFrameSize: Int) {
+    @inlinable
+    internal func _connectionActivated(peerMaxDatagramFrameSize: Int) {
         self.eventLoop.assertInEventLoop()
         self._lifecycle.connectionActivated()
         self._setPeerMaxDatagramFrameSize(peerMaxDatagramFrameSize)
     }
 
-    private func _connectionClosed(error: (any Error)?) {
+    @inlinable
+    internal func _connectionClosed(error: (any Error)?) {
         self.eventLoop.assertInEventLoop()
         self._lifecycle.connectionClosed(error: error)
         self.drainAndReconcileLifecycle()
@@ -729,7 +815,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     ///
     /// Note this does not *set* `_isAllowedToDrain`: its own work (pop finalized packets, read
     /// the state machine) never re-enters SwiftNetwork, so there is nothing new to suppress.
-    fileprivate func drainAndReconcileLifecycle() {
+    @inlinable
+    internal func drainAndReconcileLifecycle() {
         self.eventLoop.assertInEventLoop()
 
         guard self._isAllowedToDrain else { return }
@@ -741,7 +828,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// Tear the channel down after the user's initializer threw. Emits CONNECTION\_CLOSE to the
     /// peer, then drives normal pipeline teardown (errorCaught + channelInactive) carrying the
     /// initializer error.
-    fileprivate func failInitialization(error: any Error) {
+    @inlinable
+    internal func failInitialization(error: any Error) {
         self.eventLoop.assertInEventLoop()
         self._lifecycle.beginClosing(error: error)
 
@@ -765,14 +853,16 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// The explicit drain after flushes whatever `body` finalized. Without this
     /// the re-entrant wake would run a nested `drainAndReconcileLifecycle()`
     /// mid-batch, firing `channelActive`/`Inactive` before the batch completes.
-    private func withoutEnteringDrainOutput<Result>(_ body: () -> Result) -> Result {
+    @inlinable
+    internal func withoutEnteringDrainOutput<Result>(_ body: () -> Result) -> Result {
         let wasAllowedToDrain = self._isAllowedToDrain
         self._isAllowedToDrain = false
         defer { self._isAllowedToDrain = wasAllowedToDrain }
         return body()
     }
 
-    fileprivate func drainOutput() {
+    @inlinable
+    internal func drainOutput() {
         self.eventLoop.assertInEventLoop()
 
         guard self._isAllowedToDrain else { return }
@@ -796,7 +886,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// drain. Runs at the post-drain boundary so `channelActive` fires only after
     /// the handshake's final bytes have flushed. The lifecycle owns the decision;
     /// this only performs the side effects it hands back.
-    private func reconcileLifecycle() {
+    @inlinable
+    internal func reconcileLifecycle() {
         self.eventLoop.assertInEventLoop()
 
         while let action = self._lifecycle.reconcile() {
@@ -817,7 +908,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         }
     }
 
-    fileprivate func fireChannelInactiveNow(error: (any Error)? = nil) {
+    @usableFromInline
+    internal func fireChannelInactiveNow(error: (any Error)? = nil) {
         self.eventLoop.assertInEventLoop()
 
         // Stop accepting more inbound streams.
@@ -888,6 +980,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
+    @inlinable
     func setConsumer(_ consumer: consuming Consumer) {
         self.eventLoop.assertInEventLoop()
         assert(self._table != nil)
@@ -908,7 +1001,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
-    fileprivate func drainStreamTable() {
+    @inlinable
+    internal func drainStreamTable() {
         self.eventLoop.assertInEventLoop()
 
         if let table = self._table {
@@ -976,7 +1070,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         self.pipeline.syncOperations.fireUserInboundEventTriggered(event)
     }
 
-    fileprivate func _parentChannelRead(_ envelope: AddressedEnvelope<ByteBuffer>) -> Bool {
+    @inlinable
+    internal func _parentChannelRead(_ envelope: AddressedEnvelope<ByteBuffer>) -> Bool {
         self.eventLoop.assertInEventLoop()
         // Feed packets in, '_parentChannelReadComplete' signals to the connection that
         // it should then consume those packets.
@@ -987,7 +1082,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         return didEnterReadLoop
     }
 
-    fileprivate func _parentChannelReadComplete() {
+    @inlinable
+    internal func _parentChannelReadComplete() {
         self.eventLoop.assertInEventLoop()
         self._inReadLoop = false
 
@@ -1013,7 +1109,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         self.drainAndReconcileLifecycle()
     }
 
-    fileprivate func _parentChannelWritabilityChanged(to isWritable: Bool) {
+    @inlinable
+    internal func _parentChannelWritabilityChanged(to isWritable: Bool) {
         let (exchanged, _) = self._isWritable.compareExchange(
             expected: !isWritable,
             desired: isWritable,
@@ -1076,6 +1173,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
     }
 
+    @inlinable
     func makeStreamCreator(role: Role) -> QUICStreamCreator {
         QUICStreamCreator(
             eventLoop: self.eventLoop,
@@ -1087,7 +1185,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         )
     }
 
-    private func createOutboundStreamForCreator(
+    @usableFromInline
+    internal func createOutboundStreamForCreator(
         _ promise: EventLoopPromise<any Channel>,
         _ streamType: QUICStreamType,
         _ streamChannelInitializer: @escaping (any Channel, QUICStreamID) -> EventLoopFuture<Void>
@@ -1105,6 +1204,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
+    @usableFromInline
     func setInboundStreamInitializer(_ initializer: QUICInboundStreamInitializer) {
         self.eventLoop.assertInEventLoop()
         self._streamInitializer = initializer
@@ -1117,7 +1217,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
     /// Initialize inbound streams pushed during the current read batch, skipping any not yet
     /// connected.
-    private func processPendingInboundStreams() {
+    @inlinable
+    internal func processPendingInboundStreams() {
         self.eventLoop.assertInEventLoop()
 
         while let (streamID, stream) = self._pendingStreams.popFirst() {
@@ -1127,7 +1228,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         }
     }
 
-    private func runInboundStreamInitializer(
+    @inlinable
+    internal func runInboundStreamInitializer(
         streamID: QUICStreamID,
         stream: QUICChannelStreamHandler
     ) {
@@ -1149,7 +1251,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
         }
     }
 
-    fileprivate func _streamInitializerDidComplete() {
+    @inlinable
+    internal func _streamInitializerDidComplete() {
         self.eventLoop.assertInEventLoop()
 
         self._lifecycle.streamInitializerFinished()
@@ -1162,6 +1265,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
     /// Writes a datagram, applying the current negotiation state.
+    @inlinable
     func _writeDatagram(_ datagram: ByteBuffer, promise: EventLoopPromise<Void>?) {
         self.eventLoop.assertInEventLoop()
 
@@ -1183,6 +1287,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     }
 
     /// Flushes datagrams buffered in the connection since the last flush.
+    @inlinable
     func _flushDatagrams() {
         self.eventLoop.assertInEventLoop()
 
@@ -1196,7 +1301,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// Applies the peer's advertised `max_datagram_frame_size` setting.
     ///
     /// - Precondition: Must only be called once per connection; the peer only advertises this once.
-    private func _setPeerMaxDatagramFrameSize(_ size: Int) {
+    @inlinable
+    internal func _setPeerMaxDatagramFrameSize(_ size: Int) {
         self.eventLoop.assertInEventLoop()
 
         switch self._datagramNegotiation {
@@ -1224,7 +1330,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
     /// Fails any writes buffered while waiting for the peer's advertisement. Called as the channel
     /// tears down: nothing will arrive to resolve them otherwise.
-    private func _failBufferedDatagramWrites() {
+    @inlinable
+    internal func _failBufferedDatagramWrites() {
         self.eventLoop.assertInEventLoop()
 
         switch self._datagramNegotiation {
@@ -1242,7 +1349,8 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
     /// connection (which may still refuse the write, e.g. because it has no datagram flow).
     ///
     /// The size check is payload-only, see `QUICError.datagramTooLarge`.
-    private func sendDatagram(
+    @inlinable
+    internal func sendDatagram(
         _ datagram: ByteBuffer,
         maximumSize: Int,
         promise: EventLoopPromise<Void>?

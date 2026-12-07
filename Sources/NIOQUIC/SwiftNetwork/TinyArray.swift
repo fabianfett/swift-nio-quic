@@ -29,7 +29,9 @@
 /// ``TinyArray`` is a ``RandomAccessCollection`` optimised to store zero or one ``Element``.
 /// It supports arbitrary many elements but if only up to one ``Element`` is stored it does **not** allocate separate storage on the heap
 /// and instead stores the ``Element`` inline.
+@usableFromInline
 struct TinyArray<Element> {
+    @usableFromInline
     enum Storage {
         case one(Element)
         case arbitrary([Element])
@@ -60,8 +62,10 @@ extension TinyArray: ExpressibleByArrayLiteral {
 }
 
 extension TinyArray: RandomAccessCollection {
+    @usableFromInline
     internal typealias Element = Element
 
+    @usableFromInline
     internal typealias Index = Int
 
     @inlinable
@@ -131,6 +135,7 @@ extension TinyArray {
 // MARK: - TinyArray.Storage "private" implementation
 
 extension TinyArray.Storage: Equatable where Element: Equatable {
+    @usableFromInline
     static func == (lhs: Self, rhs: Self) -> Bool {
         switch (lhs, rhs) {
         case (.one(let lhs), .one(let rhs)):
@@ -165,6 +170,7 @@ extension TinyArray.Storage: Sendable where Element: Sendable {}
 extension TinyArray.Storage: RandomAccessCollection {
     @inlinable
     subscript(position: Int) -> Element {
+        @usableFromInline
         get {
             switch self {
             case .one(let element):
@@ -176,6 +182,7 @@ extension TinyArray.Storage: RandomAccessCollection {
                 return elements[position]
             }
         }
+        @usableFromInline
         set {
             switch self {
             case .one:

@@ -24,16 +24,19 @@ public struct QUICStreamConnection<Consumer: QUICStreamConsumer & ~Copyable>: @u
     // @unchecked because all methods hop to the right event loop.
 
     /// The underlying channel.
-    private let _channel: QUICConnectionChannel<Consumer>
+    @usableFromInline
+    internal let _channel: QUICConnectionChannel<Consumer>
 
     /// The event loop this connection is on.
     public let eventLoop: any EventLoop
 
     /// The connection's channel.
+    @inlinable
     public var channel: (any Channel) {
         self._channel
     }
 
+    @inlinable
     init(channel: QUICConnectionChannel<Consumer>) {
         self.eventLoop = channel.eventLoop
         self._channel = channel
@@ -45,6 +48,7 @@ public struct QUICStreamConnection<Consumer: QUICStreamConsumer & ~Copyable>: @u
     ///
     /// - Parameter body: Handed the connection's streams. They don't outlive the call.
     /// - Returns: What `body` returned, or `nil` if the connection has no stream table.
+    @inlinable
     public func withStreams<Result: Sendable>(
         _ body: @escaping @Sendable (_ streams: inout QUICStreams<Consumer>) throws -> Result
     ) -> EventLoopFuture<Result?> {
@@ -60,6 +64,7 @@ public struct QUICStreamConnection<Consumer: QUICStreamConsumer & ~Copyable>: @u
     }
 
     /// Returns a view over the connection assuming the caller is on the ``eventLoop``.
+    @inlinable
     public func assumeIsolated() -> Isolated {
         self.eventLoop.assertInEventLoop()
         return Isolated(self)
@@ -70,18 +75,22 @@ public struct QUICStreamConnection<Consumer: QUICStreamConsumer & ~Copyable>: @u
 extension QUICStreamConnection where Consumer: ~Copyable {
     /// A view over the connection which is isolated to its concurrency domain.
     public struct Isolated {
+        @usableFromInline
         let connection: QUICStreamConnection<Consumer>
 
-        fileprivate init(_ connection: QUICStreamConnection<Consumer>) {
+        @inlinable
+        internal init(_ connection: QUICStreamConnection<Consumer>) {
             self.connection = connection
         }
 
         /// The event loop this connection is on.
+        @inlinable
         public var eventLoop: any EventLoop {
             self.connection.eventLoop
         }
 
         /// The connection's channel.
+        @inlinable
         public var channel: (any Channel) {
             self.connection._channel
         }
@@ -89,6 +98,7 @@ extension QUICStreamConnection where Consumer: ~Copyable {
         /// Runs `body` on this connection's streams, out of band of any drain.
         ///
         /// - Returns: What `body` returned, or `nil` if the connection has no stream table.
+        @inlinable
         public func withStreams<Result: ~Copyable, Failure: Error>(
             _ body: (inout QUICStreams<Consumer>) throws(Failure) -> Result
         ) throws(Failure) -> Result? {

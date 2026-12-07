@@ -21,6 +21,7 @@
 /// - ``inFlightInitializers``: the number of stream initializers in flight, used
 ///   to (potentially) hold up channel inactive.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICConnectionChannelLifecycle {
     enum State {
         case idle
@@ -68,6 +69,7 @@ struct QUICConnectionChannelLifecycle {
     /// that channel inactive is fired after all streams are initialized.
     private var inFlightInitializers: Int
 
+    @usableFromInline
     init() {
         self.state = .idle
         self.pending = Pending()
@@ -75,6 +77,7 @@ struct QUICConnectionChannelLifecycle {
     }
 
     /// Move from `.idle` to `.initializing`. Returns whether the transition was valid.
+    @usableFromInline
     mutating func initialize() -> Bool {
         switch self.state {
         case .idle:
@@ -85,6 +88,7 @@ struct QUICConnectionChannelLifecycle {
         }
     }
 
+    @usableFromInline
     enum OnInitialized: Equatable {
         /// The initializer completed successfully; the channel is waiting to be activated.
         case awaitingActivation
@@ -94,6 +98,7 @@ struct QUICConnectionChannelLifecycle {
 
     /// The user's initializer finished.
     @discardableResult
+    @usableFromInline
     mutating func initialized() -> OnInitialized {
         switch self.state {
         case .initializing:
@@ -110,6 +115,7 @@ struct QUICConnectionChannelLifecycle {
         }
     }
 
+    @usableFromInline
     enum OnBeginClosing: Equatable {
         /// This call moved the channel onto the close path.
         case beganClosing
@@ -125,6 +131,7 @@ struct QUICConnectionChannelLifecycle {
     /// closing. The return value dictates whether the channel should proceed with
     /// closing the underlying connection.
     @discardableResult
+    @usableFromInline
     mutating func beginClosing(error: (any Error)?) -> OnBeginClosing {
         switch self.state {
         case .idle, .initializing, .initialized, .activated:
@@ -191,11 +198,13 @@ struct QUICConnectionChannelLifecycle {
     // MARK: Signals
 
     /// The connection activated. Call ``reconcile()`` to apply the state change.
+    @usableFromInline
     mutating func connectionActivated() {
         self.pending.activate = true
     }
 
     /// The connection closed spontaneously. Call ``reconcile()`` to apply the state change.
+    @usableFromInline
     mutating func connectionClosed(error: (any Error)?) {
         if self.pending.close == nil {
             self.pending.close = error.map { .withError($0) } ?? .cleanly
@@ -207,6 +216,7 @@ struct QUICConnectionChannelLifecycle {
     /// Record that an inbound stream initializer started.
     ///
     /// `channelInactive` is held until all in-flight initializers finish.
+    @usableFromInline
     mutating func willInitializeStream() {
         assert(self.canInitStream, "can't initialize a stream after channelInactive")
         self.inFlightInitializers &+= 1
@@ -229,6 +239,7 @@ struct QUICConnectionChannelLifecycle {
     /// on the connection channel while streams are being initialized. At the end of the
     /// outbound packet draining loop the channel should call ``reconcile()`` which may then
     /// lead to the connection becoming inactive.
+    @usableFromInline
     mutating func streamInitializerFinished() {
         assert(self.inFlightInitializers > 0)
         self.inFlightInitializers &-= 1
@@ -236,6 +247,7 @@ struct QUICConnectionChannelLifecycle {
 
     // MARK: Reconcile
 
+    @usableFromInline
     enum Action {
         /// Fire `channelActive`, complete the ready promise (if applicable), resume reads.
         case fireActive
@@ -247,6 +259,7 @@ struct QUICConnectionChannelLifecycle {
     ///
     /// When the channel has finished consuming outbound data from the connection it should
     /// call this in a loop and apply side effects until this returns `nil`.
+    @usableFromInline
     mutating func reconcile() -> Action? {
         switch self.state {
         case .initialized:

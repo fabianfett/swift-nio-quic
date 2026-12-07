@@ -14,7 +14,7 @@
 
 public import NIOCore
 public import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// The transport state for a stream.
 @available(anyAppleOS 27, *)
@@ -75,11 +75,13 @@ struct QUICStreamCore: ~Copyable {
     /// Attaches this stream core to the stack.
     ///
     /// - Precondition: The core hasn't attached before and has not closed.
+    @usableFromInline
     mutating func attach(identifier: InstanceIdentifier, linkage: BaseOutboundStreamLinkage) {
         self.handle.attach(linkage: linkage, identifier: identifier)
     }
 
     /// The stack's metadata for this stream, or `nil` if it isn't attached.
+    @usableFromInline
     func metadata(in eventContext: inout NetworkContext.EventContext) -> ProtocolMetadata<QUICProtocol>? {
         switch self.handle.invokeGetMetadata() {
         case .proceed(let linkage, let identifier):
@@ -108,6 +110,7 @@ struct QUICStreamCore: ~Copyable {
     ///   - direction: The direction implied by the ID and the local role, which only the
     ///     connection knows.
     /// - Returns: The state machine's action for the transition.
+    @usableFromInline
     mutating func connected(
         id: QUICStreamID,
         direction: QUICStreamDirection
@@ -124,6 +127,7 @@ extension QUICStreamCore {
     /// Records the peer's RESET\_STREAM.
     ///
     /// - Parameter code: The application error code the peer sent.
+    @usableFromInline
     mutating func receiveResetStream(code: QUICApplicationErrorCode) {
         let action: QUICStreamStateMachine.ReceiveResetStreamAction
 
@@ -149,6 +153,7 @@ extension QUICStreamCore {
     /// Records the peer's STOP\_SENDING and answers it with RESET\_STREAM.
     ///
     /// - Parameter code: The application error code the peer sent.
+    @usableFromInline
     mutating func receiveStopSending(
         code: QUICApplicationErrorCode,
         in eventContext: inout NetworkContext.EventContext
@@ -203,6 +208,7 @@ extension QUICStreamCore {
     ///   - body: Provided a contiguous block of bytes received from the remote peer, returning how
     ///     many of them it consumed. May be called more then once for each call to `read`.
     /// - Returns: The outcome of the read.
+    @usableFromInline
     mutating func read(
         minContiguous: Int,
         withEventContext: (_ pull: (inout NetworkContext.EventContext) -> Int) -> Int,
@@ -493,6 +499,7 @@ extension QUICStreamCore {
     /// Note that this returns `0` until the stack has assigned the stream its ID, which is not the
     /// same as no room: writes may be queued before then, but flushing them is refused until the
     /// ID arrives.
+    @usableFromInline
     func writableBytes(in eventContext: inout NetworkContext.EventContext) -> Int {
         switch self.handle.invokeSendStreamData() {
         case .proceed(let linkage, let identifier):
@@ -557,6 +564,7 @@ extension QUICStreamCore {
     ///   dropped; if the stack rejected the write; or if the flush happened before the stack
     ///   assigned the stream its ID, in which case the queue is left as it was so the flush can be
     ///   repeated.
+    @usableFromInline
     mutating func flush(fin: Bool, in eventContext: inout NetworkContext.EventContext) throws {
         if self.pendingWrites.isEmpty && !fin { return }
 
@@ -656,6 +664,7 @@ extension QUICStreamCore {
     /// Resets the send side of the stream.
     ///
     /// - Parameter code: The application error code to send in RESET\_STREAM.
+    @usableFromInline
     mutating func sendResetStream(code: QUICApplicationErrorCode, in eventContext: inout NetworkContext.EventContext) {
         let action: QUICStreamStateMachine.LocalResetAction
 
@@ -680,6 +689,7 @@ extension QUICStreamCore {
     /// Closes the receive side of the stream.
     ///
     /// - Parameter code: The application error code to send in STOP_SENDING.
+    @usableFromInline
     mutating func sendStopSending(code: QUICApplicationErrorCode, in eventContext: inout NetworkContext.EventContext) {
         let action: QUICStreamStateMachine.CloseReadSideAction
 
@@ -709,6 +719,7 @@ extension QUICStreamCore {
     /// everything still held in either direction.
     ///
     /// - Parameter error: The error to disconnect with, or `nil` for a clean close.
+    @usableFromInline
     mutating func close(error: NetworkError?, in eventContext: inout NetworkContext.EventContext) {
         switch self.state.close(reason: error == nil ? .clean : .error) {
         case .close:

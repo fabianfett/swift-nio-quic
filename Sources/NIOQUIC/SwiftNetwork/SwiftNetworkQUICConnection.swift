@@ -13,11 +13,11 @@
 //===----------------------------------------------------------------------===//
 
 import Crypto
-import DequeModule
-import Logging
+public import DequeModule
+public import Logging
 @_spi(CustomByteBufferAllocator) public import NIOCore
-import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import NIOQUICHelpers
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 @_spi(SwiftTLSOptions) @_spi(SwiftTLSProtocol) import SwiftTLS
 import Synchronization
 import X509
@@ -46,16 +46,20 @@ extension NIOCore.ByteBuffer {
 }
 
 @available(anyAppleOS 27, *)
-private enum ConnectionConstants {
+@usableFromInline
+internal enum ConnectionConstants {
     /// The RFC gives a minimum number of connection IDs that implementations should support.
     /// Exception: Connections with zero-length connection IDs should not advertise additional ones.
+    @usableFromInline
     static var minimumConnectionIDs: Int { 2 }
 
     /// Even if our peer supports more connection IDs, we will only advertise up to this limit.
+    @usableFromInline
     static var maximumAnnouncedConnectionIDs: Int { 8 }
 
     /// Retired connection IDs are remembered to catch reissuance, but only up to twice as many as we advertise.
     /// Older ones are forgotten to avoid boundless state.
+    @usableFromInline
     static var maximumRetiredConnectionIDs: Int { 2 * Self.maximumAnnouncedConnectionIDs }
 
     /// The most paths a connection tracks, the active one included. A packet from a new address beyond that makes
@@ -66,11 +70,13 @@ private enum ConnectionConstants {
     /// ever expect there to be this many paths. Since we cannot see into the packets, we cannot make some related
     /// decisions (non-probing frames, do packets decrypt) and depend on SwiftNetwork to make them. To account
     /// for this, we leave a bit of additional room here.
+    @usableFromInline
     static var maximumPaths: Int { 20 }
 
     /// Track IDs for qlog files to ensure connections write individual logs.
     private static let clientConnectionQLogIDCounter = Atomic<Int>(1)
 
+    @usableFromInline
     static func nextClientConnectionQLogID() -> Int {
         Self.clientConnectionQLogIDCounter.wrappingAdd(1, ordering: .relaxed).oldValue
     }
@@ -78,13 +84,16 @@ private enum ConnectionConstants {
 
 /// An address the connection sets on its event loop and its channels read from any thread.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class SendableAddress: Sendable {
     private let address: Mutex<SocketAddress>
 
+    @usableFromInline
     init(_ address: SocketAddress) {
         self.address = Mutex(address)
     }
 
+    @usableFromInline
     fileprivate(set) var value: SocketAddress {
         get {
             self.address.withLock { $0 }
@@ -98,21 +107,29 @@ final class SendableAddress: Sendable {
 /// A wrapper around the objects and state we need to keep track of and access a QUIC connection in SwiftNetwork.
 /// Holds the references required to access QUIC connections and streams
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable> {
     /// Owns the QUIC instance. The linkages below reach it through the storage.
-    private let protocolStorage: BaseNetworkProtocolStorage
+    @usableFromInline
+    internal let protocolStorage: BaseNetworkProtocolStorage
     /// The QUIC instance's stream listener. New outbound streams attach through it.
-    private let streamListenerLinkage: BaseStreamListenerLinkage
+    @usableFromInline
+    internal let streamListenerLinkage: BaseStreamListenerLinkage
     /// Attaches the active path as the QUIC instance's path in `start`, and the paths a server sets up later.
-    private let multipathLinkage: BaseDatagramMultipathLinkage
+    @usableFromInline
+    internal let multipathLinkage: BaseDatagramMultipathLinkage
     /// The calls into NIO and consumer code queued while the event context is held. Every entry point
     /// in this file acquires the context through it.
-    private let callouts: QUICCallouts
+    @usableFromInline
+    internal let callouts: QUICCallouts
+    @usableFromInline
     let localAddress: SocketAddress
     // The address of the active path, shared with this connection's channels.
+    @usableFromInline
     let remoteAddress: SendableAddress
     // The path considered active. Follows `pathCurrent` events from SwiftNetwork. Checked first for every packet.
-    private var activePath: QUICConnectionPath<Consumer> {
+    @usableFromInline
+    internal var activePath: QUICConnectionPath<Consumer> {
         didSet {
             let newRemoteAddress = self.activePath.remoteAddress
             self.remoteAddress.value = newRemoteAddress
@@ -124,51 +141,74 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         }
     }
     // The connection's other paths, oldest first. A demoted active path counts as the newest one.
-    private var otherPaths: [QUICConnectionPath<Consumer>]
+    @usableFromInline
+    internal var otherPaths: [QUICConnectionPath<Consumer>]
     // The pool for frames shared across QUIC connection paths.
-    private let framePool: FramePool
+    @usableFromInline
+    internal let framePool: FramePool
     // The GSO settings every path on this connection is built with.
-    private let pathMaxSegments: Int
-    private let pathBufferPoolCapacity: Int
+    @usableFromInline
+    internal let pathMaxSegments: Int
+    @usableFromInline
+    internal let pathBufferPoolCapacity: Int
     // The SwiftNetwork path properties every path on this connection is attached with.
-    private let swiftNetworkPath: SwiftNetwork.PathProperties
+    @usableFromInline
+    internal let swiftNetworkPath: SwiftNetwork.PathProperties
 
-    private var logger: Logger
+    @usableFromInline
+    internal var logger: Logger
+    @usableFromInline
     let role: Role
-    private let swiftNetworkParameters: SwiftNetwork.Parameters
-    private let eventLoop: any EventLoop
+    @usableFromInline
+    internal let swiftNetworkParameters: SwiftNetwork.Parameters
+    @usableFromInline
+    internal let eventLoop: any EventLoop
 
     // All active source connection IDs.
-    private var activeSCIDs: [QUICConnectionID]
+    @usableFromInline
+    internal var activeSCIDs: [QUICConnectionID]
     // The most recently retired connection IDs, oldest first.
-    private var retiredSCIDs = [QUICConnectionID]()
+    @usableFromInline
+    internal var retiredSCIDs: [QUICConnectionID]
     // The order of adding and retiring new connection IDs might leave us with an empty list.
     // To prevent that we buffer removal of the last ID until we receive a new one.
-    private var scidPendingDeletion: QUICConnectionID?
+    @usableFromInline
+    internal var scidPendingDeletion: QUICConnectionID?
 
-    private var connectionNewFlowHandler: QUICChannelNewFlowHandler<Consumer>?
+    @usableFromInline
+    internal var connectionNewFlowHandler: QUICChannelNewFlowHandler<Consumer>?
 
     /// The connection's stream table, or nil if its streams are serviced as child
     /// channels.
-    private(set) var streamTable: QUICStreamTable<Consumer>?
-    private var streamInputHandlers = QUICStreamIDDictionary<QUICChannelStreamHandler>()
-    private var pendingInitialClientStream: QUICChannelStreamHandler?
+    @usableFromInline
+    internal var streamTable: QUICStreamTable<Consumer>?
+    @usableFromInline
+    internal var streamInputHandlers: QUICStreamIDDictionary<QUICChannelStreamHandler>
+    @usableFromInline
+    internal var pendingInitialClientStream: QUICChannelStreamHandler?
 
     /// The connection's datagram (RFC 9221) flow, attached in `start`, before the handshake.
-    private var datagramTransport: DatagramTransport?
+    @usableFromInline
+    internal var datagramTransport: DatagramTransport?
 
-    private var connectionStateMachine = QUICConnectionStateMachine()
+    @usableFromInline
+    internal var connectionStateMachine: QUICConnectionStateMachine
 
-    private var finalizedOutput: Deque<ByteBuffer> = []
-    private var networkContext: NetworkContext
+    @usableFromInline
+    internal var finalizedOutput: Deque<ByteBuffer>
+    @usableFromInline
+    internal var networkContext: NetworkContext
 
-    private var streamOptions: QUICStreamProtocol.QUICStreamOptions
+    @usableFromInline
+    internal var streamOptions: QUICStreamProtocol.QUICStreamOptions
 
     /// Derives the stateless reset tokens advertised with the connection IDs this connection issues.
-    private let statelessResetTokenGenerator: any QUICStatelessResetToken.Generator
+    @usableFromInline
+    internal let statelessResetTokenGenerator: any QUICStatelessResetToken.Generator
 
     /// The connection channel. Used to drive out-of-band output drains when SwiftNetwork
     /// finalizes frames outside any drain bracket initiated by the channel.
+    @usableFromInline
     internal var channelView: QUICConnectionChannel<Consumer>.ConnectionView?
 
     /// Whether the connection is in a read-loop.
@@ -176,11 +216,14 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     /// While this is `true`, outbound writes should not be emitted. Entering the read loop is
     /// implicit from a call to `receivePacket()`, exiting the loop is explicit via a call to
     /// `exitReadLoop()`.
-    private var inReadLoop: Bool
+    @usableFromInline
+    internal var inReadLoop: Bool
 
     /// Whether SwiftQUIC has been told to batch outbound writes.
-    private var batchingEnabled: Bool
+    @usableFromInline
+    internal var batchingEnabled: Bool
 
+    @inlinable
     internal func exitReadLoop() {
         // Emit first as it triggers frames to be written; the writes check whether we're in a read
         // loop and if we're not they'll do an out-of-band write. The connection channel is about
@@ -189,6 +232,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         self.inReadLoop = false
     }
 
+    @inlinable
     internal func setOutboundBatching(_ enabled: Bool) {
         if self.batchingEnabled == enabled { return }
         guard let newFlowHandler = self.connectionNewFlowHandler else { return }
@@ -208,6 +252,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///
     /// Must be called once the connection child channel has been created and before any
     /// inbound packet is fed into the connection.
+    @inlinable
     internal func setDriver(_ channel: QUICConnectionChannel<Consumer>) {
         self.channelView = channel.connectionView
         self.connectionNewFlowHandler?.setConnectionChannel(channel)
@@ -216,7 +261,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
 
     /// Generator for temporary IDs to track streams before Swift QUIC assignes the stream ID.
     /// QUIC limits streams per connection to 2^62-1, as such the ID space should never be exhaused.
-    private var temporaryIDGenerator = OpaqueIDGenerator<UInt64>()
+    @usableFromInline
+    internal var temporaryIDGenerator: OpaqueIDGenerator<UInt64>
 
     /// qlog prefix IDs are incremented per stream.
     private let _qlogPrefixIDCounter = Atomic<Int>(0)
@@ -224,19 +270,23 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         _qlogPrefixIDCounter.wrappingAdd(1, ordering: .relaxed).newValue
     }
 
-    private let connectionQLogID: Int
+    @usableFromInline
+    internal let connectionQLogID: Int
 
     /// Outbound stream creation is sometimes blocked on stream allowances. While waiting for Swift QUIC to create
     /// the stream the completion must be stored so it can be invoked once the stream ID is assigned.
-    private struct PendingStreamData {
+    @usableFromInline
+    internal struct PendingStreamData {
         let streamHandler: QUICChannelStreamHandler
         let onStreamReady: (Result<(streamID: QUICStreamID, handler: QUICChannelStreamHandler), any Error>) -> Void
     }
 
     /// Maps a temporary ID to the data required for its initialization.
-    private var pendingOutboundStreams: [OpaqueIDGenerator<UInt64>.ID: PendingStreamData] = [:]
+    @usableFromInline
+    internal var pendingOutboundStreams: [OpaqueIDGenerator<UInt64>.ID: PendingStreamData]
 
     /// Returns `true` if the connection is in any termination state.
+    @inlinable
     var isTerminating: Bool {
         self.connectionStateMachine.isTerminating
     }
@@ -306,6 +356,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///     - remoteAddress: The socket address of the peer.
     ///     - logger: Logger to log events
     ///     - eventLoop:  EventLoop to schedule events on inside of SwiftQUIC
+    @inlinable
     static func server(
         configuration: QUICConfiguration,
         sourceConnectionID: QUICConnectionID,
@@ -335,12 +386,14 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         )
     }
 
-    private enum Mode {
+    @usableFromInline
+    internal enum Mode {
         case client(AsyncVerifier?)
         case server(Authenticator?)
     }
 
-    private init(
+    @inlinable
+    internal init(
         configuration: QUICConfiguration,
         sourceConnectionID: QUICConnectionID,
         statelessResetTokenGenerator: any QUICStatelessResetToken.Generator,
@@ -365,6 +418,13 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         self.statelessResetTokenGenerator = statelessResetTokenGenerator
 
         self.activeSCIDs = [sourceConnectionID]
+        // Assigned here rather than as initial values, which would be unspecialized calls.
+        self.retiredSCIDs = [QUICConnectionID]()
+        self.streamInputHandlers = QUICStreamIDDictionary<QUICChannelStreamHandler>()
+        self.connectionStateMachine = QUICConnectionStateMachine()
+        self.finalizedOutput = []
+        self.temporaryIDGenerator = OpaqueIDGenerator<UInt64>()
+        self.pendingOutboundStreams = [:]
 
         var swiftNetworkParameters = SwiftNetwork.Parameters()
         self.eventLoop = eventLoop
@@ -556,7 +616,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         )
     }
 
-    private func start(
+    @inlinable
+    internal func start(
         localEndpoint: Endpoint,
         remoteEndpoint: Endpoint,
         path: SwiftNetwork.PathProperties,
@@ -891,7 +952,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///
     /// - Parameters:
     ///     - logMessage: The logMessage that is fetched by an autoclosure.  For performance reasons we could gate this behind a flag.
-    private func log(
+    @inlinable
+    internal func log(
         _ logMessage: @autoclosure () -> String,
         metadata: @autoclosure () -> Logger.Metadata? = nil,
     ) {
@@ -909,6 +971,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///
     /// - Parameters:
     ///     - filePath: The path to the file where the keylog output will be written to.
+    @inlinable
     func setKeylogPath(_ filePath: String) {
         // TODO: https://github.com/apple/swift-nio-quic/issues/7
     }
@@ -954,6 +1017,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     }
 
     /// Action returned by `close()` indicating what happened.
+    @usableFromInline
     enum CloseAction {
         /// Close was initiated, caller should proceed with close handling.
         case closeInitiated
@@ -968,6 +1032,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///     - errorCode: The application error code.
     ///     - reason: The reason for closing.
     /// - Returns: Action indicating what happened.
+    @usableFromInline
     func close(sendApplicationClose: Bool, errorCode: Int64, reason: String) -> CloseAction {
         guard let newFlowHandler = self.connectionNewFlowHandler else {
             self.log("close() returning early - already terminating")
@@ -984,7 +1049,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     }
 
     /// As ``close(sendApplicationClose:errorCode:reason:)``, from code that holds the event context.
-    private func close(
+    @usableFromInline
+    internal func close(
         sendApplicationClose: Bool,
         errorCode: Int64,
         reason: String,
@@ -1076,6 +1142,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         self.streamTable?.retireAnchor()
     }
 
+    @inlinable
     func removeStreamHandler(streamID: QUICStreamID) -> Bool {
         self.streamInputHandlers.removeValue(forID: streamID) != nil
     }
@@ -1084,6 +1151,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         self.streamInputHandlers[streamID]
     }
 
+    @usableFromInline
     func closeAllStreams() -> [EventLoopFuture<Void>] {
         if streamInputHandlers.isEmpty {
             return []
@@ -1141,6 +1209,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     }
 
     /// Singals to the QUIC stack that the input queue is ready to be consumed
+    @inlinable
     func receivePacketsComplete() {
         // Snapshot first: SwiftNetwork may promote one of the other paths while the active one is served.
         let otherPaths = self.otherPaths
@@ -1151,7 +1220,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     }
 
     /// Tells the QUIC stack that `path` has inbound packets queued, if it has.
-    private func invokeInputAvailable(on path: QUICConnectionPath<Consumer>) {
+    @inlinable
+    internal func invokeInputAvailable(on path: QUICConnectionPath<Consumer>) {
         if !path.hasQueuedInboundPackets {
             return
         }
@@ -1199,7 +1269,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// and avoids tearing down the state of the caller directly.
     ///
     /// Note: This must be called from the event loop.
-    private func scheduleConnectionClose(error: QUICTransportError.QUICTransportErrorCode, reason: String) {
+    @usableFromInline
+    internal func scheduleConnectionClose(error: QUICTransportError.QUICTransportErrorCode, reason: String) {
         self.eventLoop.assumeIsolated().execute {
             let action = self.close(
                 sendApplicationClose: false,
@@ -1221,7 +1292,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     ///
     /// - Parameters:
     ///   - extraConnectionID: The new connection ID to register
-    private func handleAssociateConnectionID(
+    @inlinable
+    internal func handleAssociateConnectionID(
         _ extraConnectionID: QUICConnectionID,
         in eventContext: inout NetworkContext.EventContext
     ) {
@@ -1307,7 +1379,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
 
     /// Generates a new connection ID via the generator closure and announces it to libnetcore.
     /// Skips if the generator closure is not set or if connection IDs are zero-length.
-    private func announceNewConnectionID(in eventContext: inout NetworkContext.EventContext) {
+    @inlinable
+    internal func announceNewConnectionID(in eventContext: inout NetworkContext.EventContext) {
         guard let channelView = self.channelView else { return }
 
         let newCID = channelView.generateID()
@@ -1323,7 +1396,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// Cache recently a retired connection IDs to catch reissuance.
-    private func rememberRetiredSCID(_ connectionID: QUICConnectionID) {
+    @inlinable
+    internal func rememberRetiredSCID(_ connectionID: QUICConnectionID) {
         self.retiredSCIDs.append(connectionID)
         if self.retiredSCIDs.count > ConnectionConstants.maximumRetiredConnectionIDs {
             self.retiredSCIDs.removeFirst()
@@ -1342,7 +1416,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     ///   `scidPendingDeletion`: a buffered retirement must stay pending so a later
     ///   association of a *different* ID can retire it.
     @discardableResult
-    private func handleRetireConnectionID(
+    @inlinable
+    internal func handleRetireConnectionID(
         _ retiredConnectionID: QUICConnectionID,
         in eventContext: inout NetworkContext.EventContext
     ) -> Bool {
@@ -1404,17 +1479,20 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// Handle disconnected events from SwiftNetwork for individual stream handlers.
     ///
     /// Connection-level errors are handled separately via `handleConnectionDisconnected`.
+    @inlinable
     func streamHandlerHandleDisconnected(streamID: QUICStreamID) {
         if !self.removeStreamHandler(streamID: streamID) {
             log("[S\(streamID)] not found, ignoring")
         }
     }
 
+    @usableFromInline
     enum CIDAnnouncementDecision: Equatable {
         case announce(count: Int)
         case closeTransportParameterError(reason: String)
     }
 
+    @inlinable
     static func decideCIDAnnouncementCount(
         peerAnnouncedLimit: Int?,
         localAnnouncementCap: Int
@@ -1431,7 +1509,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// Handle connected events from SwiftNetwork for connection-level handlers (e.g., newFlowHandler).
-    private func handleConnectionConnected(in eventContext: inout NetworkContext.EventContext) {
+    @inlinable
+    internal func handleConnectionConnected(in eventContext: inout NetworkContext.EventContext) {
         let action = self.connectionStateMachine.receiveConnectedEvent()
         switch action {
         case .logConnectionEstablished:
@@ -1495,7 +1574,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// The peer's advertised `max_datagram_frame_size`.
     ///
     /// Note: Returns `0` if the peer does not accept datagrams (or the datagram flow could not be attached, so none can be sent).
-    private func peerMaxDatagramFrameSize(in eventContext: inout NetworkContext.EventContext) -> Int {
+    @usableFromInline
+    internal func peerMaxDatagramFrameSize(in eventContext: inout NetworkContext.EventContext) -> Int {
         if self.datagramTransport == nil {
             return 0
         }
@@ -1738,7 +1818,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// drop packets.
     ///
     /// - Returns: The path, or `nil` if the packets have to be dropped.
-    private func path(for remoteAddress: SocketAddress) -> QUICConnectionPath<Consumer>? {
+    @inlinable
+    internal func path(for remoteAddress: SocketAddress) -> QUICConnectionPath<Consumer>? {
         if self.activePath.remoteAddress == remoteAddress {
             return self.activePath
         }
@@ -1794,7 +1875,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// context too.
     ///
     /// - Returns: The new path, or `nil` if SwiftNetwork refused it.
-    private func setUpPath(to remoteAddress: SocketAddress) -> QUICConnectionPath<Consumer>? {
+    @inlinable
+    internal func setUpPath(to remoteAddress: SocketAddress) -> QUICConnectionPath<Consumer>? {
         let path = QUICConnectionPath<Consumer>(
             role: self.role,
             remoteAddress: remoteAddress,
@@ -1846,7 +1928,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// - Parameter notifySwiftNetwork: Whether SwiftNetwork still uses the path and has to be told to drop it.
     ///   Telling it enters the stack, so then this must be called with no event context held.
     /// - Precondition: Path must not be the active path.
-    private func removePath(_ path: QUICConnectionPath<Consumer>, notifySwiftNetwork: Bool) {
+    @inlinable
+    internal func removePath(_ path: QUICConnectionPath<Consumer>, notifySwiftNetwork: Bool) {
         precondition(path !== self.activePath, "Only SwiftNetwork moves the connection off the active path")
         self.otherPaths.removeAll { $0 === path }
         // A path SwiftNetwork already released needs no notification, and can't be entered any more.
@@ -1862,7 +1945,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// Fails what's queued on a removed path, and detaches it.
-    private func discard(_ path: QUICConnectionPath<Consumer>) {
+    @inlinable
+    internal func discard(_ path: QUICConnectionPath<Consumer>) {
         path.finalizeQueuedInboundFramesAsFailed()
         path.finalizeQueuedOutboundFramesAsFailed()
         // Last: detaching drops the path's link to SwiftNetwork, which the notification goes through.
@@ -1870,7 +1954,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// The tracked path to `remote`, if any, identified by the address and port.
-    private func trackedPath(_ remote: AddressEndpoint.AddressEndpointType) -> QUICConnectionPath<Consumer>? {
+    @inlinable
+    internal func trackedPath(_ remote: AddressEndpoint.AddressEndpointType) -> QUICConnectionPath<Consumer>? {
         if self.activePath.addressEndpointType == remote {
             return self.activePath
         }
@@ -1879,7 +1964,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
 
     /// SwiftNetwork validated the path to `remote`. That alone doesn't make it the active path.
     /// A peer can validate a path without migrating to it (RFC 9000, Section 9.1).
-    private func handlePathValidated(remote: AddressEndpoint) {
+    @inlinable
+    internal func handlePathValidated(remote: AddressEndpoint) {
         guard let path = self.trackedPath(remote.type) else {
             self.log(
                 "Ignoring validation of untracked path",
@@ -1922,7 +2008,8 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
 // Callbacks coming from QUICConnectionPath
 @available(anyAppleOS 27, *)
 extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
-    private func handleOutboundDatagramsQueued(on path: QUICConnectionPath<Consumer>, count: Int) {
+    @inlinable
+    internal func handleOutboundDatagramsQueued(on path: QUICConnectionPath<Consumer>, count: Int) {
         self.log("finalizeOutputFrames: \(count)")
         if !self.inReadLoop, path.hasQueuedOutboundData {
             self.triggerOutOfBandWriteEvent()
@@ -1930,6 +2017,7 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// Trigger outbound writes that drain `finalizedOutput`. This should only be called when no outbound drain is in progress.
+    @inlinable
     func triggerOutOfBandWriteEvent() {
         switch self.connectionStateMachine.receiveOutOfBandWriteRequest(hasView: self.channelView != nil) {
         case .ignoreRequest:
@@ -1995,33 +2083,42 @@ extension Frame {
 @available(anyAppleOS 27, *)
 extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// A view over the connection for the `QUICChannelNewFlowHandler`.
+    @usableFromInline
     struct NewFlowView {
-        private let connection: SwiftNetworkQUICConnection
+        @usableFromInline
+        internal let connection: SwiftNetworkQUICConnection
 
-        fileprivate init(_ connection: SwiftNetworkQUICConnection) {
+        @inlinable
+        internal init(_ connection: SwiftNetworkQUICConnection) {
             self.connection = connection
         }
 
+        @inlinable
         func connected(in eventContext: inout NetworkContext.EventContext) {
             self.connection.handleConnectionConnected(in: &eventContext)
         }
 
+        @usableFromInline
         func disconnected(error: NetworkError?, in eventContext: inout NetworkContext.EventContext) {
             self.connection.handleConnectionDisconnected(error: error, in: &eventContext)
         }
 
+        @usableFromInline
         func newInboundStream(_ handler: QUICChannelStreamHandler) {
             self.connection.newFlowHandlerAddNewStream(streamHandler: handler)
         }
 
+        @inlinable
         func associateConnectionID(_ cid: QUICConnectionID, in eventContext: inout NetworkContext.EventContext) {
             self.connection.handleAssociateConnectionID(cid, in: &eventContext)
         }
 
+        @inlinable
         func retireConnectionID(_ cid: QUICConnectionID, in eventContext: inout NetworkContext.EventContext) {
             self.connection.handleRetireConnectionID(cid, in: &eventContext)
         }
 
+        @inlinable
         func pathValidated(remote: AddressEndpoint) {
             self.connection.handlePathValidated(remote: remote)
         }
@@ -2032,17 +2129,22 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     }
 
     /// A view over the connection for the `QUICConnectionPath`.
+    @usableFromInline
     struct PathView {
-        private let connection: SwiftNetworkQUICConnection
+        @usableFromInline
+        internal let connection: SwiftNetworkQUICConnection
 
-        fileprivate init(_ connection: SwiftNetworkQUICConnection) {
+        @inlinable
+        internal init(_ connection: SwiftNetworkQUICConnection) {
             self.connection = connection
         }
 
+        @inlinable
         func outboundDatagramsQueued(on path: QUICConnectionPath<Consumer>, count: Int) {
             self.connection.handleOutboundDatagramsQueued(on: path, count: count)
         }
 
+        @usableFromInline
         func upperProtocolDetached(from path: QUICConnectionPath<Consumer>) {
             self.connection.handleUpperProtocolDetached(from: path)
         }
@@ -2054,6 +2156,7 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
     /// The transport holds this connection until it is closed, which happens as part of the
     /// connection's teardown. A transport this replaces is closed first. Must be called with
     /// no event context held.
+    @inlinable
     func setDatagramTransport(_ transport: DatagramTransport) {
         switch self.datagramTransport {
         case .live(let replaced)?:
@@ -2073,6 +2176,7 @@ extension SwiftNetworkQUICConnection where Consumer: ~Copyable {
 @available(anyAppleOS 27, *)
 extension SwiftNetworkQUICConnection: QUICConnectionCalloutTarget where Consumer: ~Copyable {
     /// Hands a call queued while the event context was held to the channel.
+    @usableFromInline
     func run(_ callout: QUICConnectionCallout) {
         switch callout {
         case .handshakeCompleted(let peerMaxDatagramFrameSize):
@@ -2094,6 +2198,7 @@ extension SwiftNetworkQUICConnection: QUICConnectionCalloutTarget where Consumer
 
 @available(anyAppleOS 27, *)
 extension SwiftNetworkQUICConnection: QUICConnectionProtocol where Consumer: ~Copyable {
+    @usableFromInline
     func close(isApplicationClose: Bool, errorCode: Int64, reason: String) -> Bool {
         let action = self.close(
             sendApplicationClose: isApplicationClose,
@@ -2109,12 +2214,14 @@ extension SwiftNetworkQUICConnection: QUICConnectionProtocol where Consumer: ~Co
         }
     }
 
+    @usableFromInline
     func quiesceStreams() {
         for (_, stream) in self.streamInputHandlers {
             stream.pipeline.fireUserInboundEventTriggered(ChannelShouldQuiesceEvent())
         }
     }
 
+    @inlinable
     func writeDatagram(_ datagram: ByteBuffer) -> Bool {
         if let datagramTransport = self.datagramTransport {
             return datagramTransport.write(datagram: datagram)
@@ -2124,6 +2231,7 @@ extension SwiftNetworkQUICConnection: QUICConnectionProtocol where Consumer: ~Co
         }
     }
 
+    @inlinable
     func flushDatagrams() {
         switch self.datagramTransport {
         case .live(let transport)?:

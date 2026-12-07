@@ -12,7 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(ProtocolProvider) import SwiftNetwork
+@_spi(ProtocolProvider) public import SwiftNetwork
 
 /// A QUIC stateless reset token (RFC 9000 § 10.3.2).
 ///
@@ -21,6 +21,7 @@
 public struct QUICStatelessResetToken: Equatable, Sendable, CustomStringConvertible {
 
     // Wrapped type from SwiftNetwork.
+    @usableFromInline
     var token: SwiftNetwork.QUICStatelessResetToken
 
     /// Create a QUIC stateless reset token.

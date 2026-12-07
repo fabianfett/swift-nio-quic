@@ -13,9 +13,9 @@
 //===----------------------------------------------------------------------===//
 
 import DequeModule
-import NIOCore
-import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import NIOCore
+public import NIOQUICHelpers
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// The calls a connection makes into NIO and consumer code when entering from SwiftNetwork are queued
 /// while the stack holds the connection's `EventContext` and run once it's released.
@@ -41,6 +41,7 @@ import NIOQUICHelpers
 /// Consumer code that runs with the token held because NIOQUIC needs its result must not call
 /// into NIOQUIC: the connection ID and stateless reset token generators.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class QUICCallouts {
     private var queue: Deque<QUICCallout>
 
@@ -49,6 +50,7 @@ final class QUICCallouts {
     private var stackDepth: Int
     #endif
 
+    @usableFromInline
     init() {
         self.queue = []
         #if DEBUG
@@ -58,6 +60,7 @@ final class QUICCallouts {
 
     #if DEBUG
     /// Whether the stack may hold the event context.
+    @usableFromInline
     var isInsideStack: Bool {
         self.stackDepth > 0
     }
@@ -68,6 +71,7 @@ final class QUICCallouts {
     /// - Note: `eventContext` is unused. Holding it just proves that the caller is in the stack.
     ///
     /// - Precondition: Must only be called from inside the stack.
+    @usableFromInline
     func add(_ callout: QUICCallout, in eventContext: inout NetworkContext.EventContext) {
         #if DEBUG
         assert(
@@ -85,6 +89,7 @@ final class QUICCallouts {
     /// into: a down-call needs an idle callee, and entering as the callee makes it busy.
     ///
     /// - Precondition: Must be called with no event context held.
+    @inlinable
     func enter<Instance: ProtocolInstance, Value, Failure: Error>(
         as instance: Instance,
         _ body: (inout NetworkContext.EventContext) throws(Failure) -> Value
@@ -101,6 +106,7 @@ final class QUICCallouts {
     /// witnesses queued meanwhile, before returning or rethrowing.
     ///
     /// - Precondition: Must be called with no event context held.
+    @inlinable
     func callFramework<Value, Failure: Error>(_ body: () throws(Failure) -> Value) throws(Failure) -> Value {
         self.willEnterStack()
         defer {
@@ -122,6 +128,7 @@ final class QUICCallouts {
     }
 
     /// Runs the queued calls, and those they queue in turn.
+    @usableFromInline
     func run() {
         #if DEBUG
         assert(!self.isInsideStack, "Queued callouts run only once the event context is released")
@@ -141,7 +148,8 @@ final class QUICCallouts {
         }
     }
 
-    private func willEnterStack() {
+    @usableFromInline
+    internal func willEnterStack() {
         #if DEBUG
         assert(!self.isInsideStack, "Entering the stack while it may hold the event context")
         assert(self.queue.isEmpty, "Callouts left queued by an earlier stretch inside the stack")
@@ -149,7 +157,8 @@ final class QUICCallouts {
         #endif
     }
 
-    private func didLeaveStack() {
+    @usableFromInline
+    internal func didLeaveStack() {
         #if DEBUG
         self.stackDepth -= 1
         #endif
@@ -159,6 +168,7 @@ final class QUICCallouts {
 /// A call into NIO or consumer code queued while the event context is held, or a framework entry
 /// point that acquires the event context itself. See ``QUICCallouts``.
 @available(anyAppleOS 27, *)
+@usableFromInline
 enum QUICCallout {
     /// The stream channel became active: `channelRegistered`, then `channelActive`.
     case streamActive(QUICChannelStreamHandler)
@@ -220,6 +230,7 @@ enum QUICCallout {
 
 /// A call into the connection channel. See ``QUICCallout/connection(_:_:)``.
 @available(anyAppleOS 27, *)
+@usableFromInline
 enum QUICConnectionCallout {
     /// The handshake completed. The peer accepts datagrams up to the given size, none if it's zero.
     case handshakeCompleted(peerMaxDatagramFrameSize: Int)
@@ -238,6 +249,7 @@ enum QUICConnectionCallout {
 /// The connection a ``QUICConnectionCallout`` runs on. `SwiftNetworkQUICConnection` is generic over
 /// its consumer, so the queue refers to it through this.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICConnectionCalloutTarget: AnyObject {
     func run(_ callout: QUICConnectionCallout)
 }

@@ -36,6 +36,7 @@ public struct QUICStreams<Consumer: QUICStreamConsumer & ~Copyable>: ~Copyable, 
     ///   may be written to it, but flushing them is refused until the `opened` visit, after which
     ///   the flush can be repeated.
     /// - Throws: If the stream could not be opened, in which case `state` is destroyed.
+    @inlinable
     public mutating func open(
         _ type: QUICStreamType,
         state: consuming Consumer.StreamState

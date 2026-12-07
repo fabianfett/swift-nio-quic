@@ -12,11 +12,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
+public import NIOCore
 import NIOQUICHelpers
 
 /// The connection channel's view of its underlying connection.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICConnectionProtocol {
     /// The local address of the connection.
     var localAddress: SocketAddress { get }
@@ -91,10 +92,12 @@ protocol QUICConnectionProtocol {
 extension QUICConnectionChannel where Consumer: ~Copyable {
     /// The channel's connection, either the real SwiftNetwork-backed connection
     /// (statically dispatched) or an existential test conformance.
+    @usableFromInline
     enum Connection {
         case live(SwiftNetworkQUICConnection<Consumer>)
         case test(any QUICConnectionProtocol)
 
+        @inlinable
         func withLiveOnly(
             promise: EventLoopPromise<Void>? = nil,
             execute body: (SwiftNetworkQUICConnection<Consumer>) throws -> Void
@@ -116,6 +119,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consumer: ~Copyable {
+    @inlinable
     var localAddress: SocketAddress {
         switch self {
         case .live(let connection):
@@ -125,6 +129,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @inlinable
     var remoteAddress: SendableAddress {
         switch self {
         case .live(let connection):
@@ -135,6 +140,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
     }
 
     @discardableResult
+    @inlinable
     func receivePacket(_ envelope: AddressedEnvelope<ByteBuffer>) -> Int {
         switch self {
         case .live(let connection):
@@ -144,6 +150,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @inlinable
     func receivePacketsComplete() {
         switch self {
         case .live(let connection):
@@ -153,6 +160,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @inlinable
     func drainPacketsToSend(to transport: some QUICTransport) {
         switch self {
         case .live(let connection):
@@ -162,6 +170,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @usableFromInline
     func close(isApplicationClose: Bool, errorCode: Int64, reason: String) -> Bool {
         switch self {
         case .live(let connection):
@@ -179,6 +188,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @usableFromInline
     func closeAllStreams() -> [EventLoopFuture<Void>] {
         switch self {
         case .live(let connection):
@@ -188,6 +198,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @inlinable
     func writeDatagram(_ datagram: ByteBuffer) -> Bool {
         switch self {
         case .live(let connection):
@@ -197,6 +208,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @inlinable
     func flushDatagrams() {
         switch self {
         case .live(let connection):
@@ -206,6 +218,7 @@ extension QUICConnectionChannel.Connection: QUICConnectionProtocol where Consume
         }
     }
 
+    @usableFromInline
     func quiesceStreams() {
         switch self {
         case .live(let connection):

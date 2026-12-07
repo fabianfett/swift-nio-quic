@@ -13,11 +13,12 @@
 //===----------------------------------------------------------------------===//
 
 import Crypto
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 @_spi(SwiftTLSOptions) @_spi(SwiftTLSProtocol) import SwiftTLS
 
 @available(anyAppleOS 27, *)
 extension QUICProtocol {
+    @usableFromInline
     static func options(
         from config: QUICConfiguration
     ) throws -> ProtocolOptions<QUICStreamProtocol> {
@@ -58,6 +59,7 @@ extension QUICProtocol {
 
 @available(anyAppleOS 27, *)
 extension TLSProtocol.Options {
+    @usableFromInline
     static func serverOptions(
         from config: QUICConfiguration,
         authConfig: AuthenticationConfiguration,
@@ -91,6 +93,7 @@ extension TLSProtocol.Options {
         return options
     }
 
+    @usableFromInline
     static func clientOptions(
         from config: QUICConfiguration,
         asyncVerifier: AsyncVerifier?,

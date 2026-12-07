@@ -12,10 +12,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Logging
-import NIOCore
-import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import Logging
+public import NIOCore
+public import NIOQUICHelpers
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 #if canImport(Darwin)
 import Darwin
@@ -33,47 +33,69 @@ import Musl
 /// This object deals with creating and linking the objects describing a new flow, it creates a new `QUICChannelStreamHandler`
 /// for each new flow, registers it and keeps track of it.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>: ExternalInboundStreamFlowLinkage {
 
+    @usableFromInline
     internal typealias LowerProtocol = BaseStreamListenerLinkage
 
     // Internal mutable state
+    @usableFromInline
     internal var eventManager = ProtocolEventManager()
+    @usableFromInline
     internal var logPrefix: String
+    @usableFromInline
     internal var identifier: InstanceIdentifier = InstanceIdentifier()
+    @usableFromInline
     internal var context: SwiftNetwork.NetworkContext
 
     // Private constant state
+    @usableFromInline
     let local: Endpoint
+    @usableFromInline
     let remote: Endpoint
+    @usableFromInline
     let parameters: Parameters
+    @usableFromInline
     let path: PathProperties
+    @usableFromInline
     let role: Role
+    @usableFromInline
     let logger: Logger
+    @usableFromInline
     let remoteAddress: SendableAddress
+    @usableFromInline
     let localAddress: SocketAddress
-    private let callouts: QUICCallouts
+    @usableFromInline
+    internal let callouts: QUICCallouts
 
     /// The connection channel which is the parent of inbound stream channels created by this handler.
     /// Set via ``setConnectionChannel(_:)`` once the connection channel has been created.
-    private var connectionChannel: (any Channel)?
+    @usableFromInline
+    internal var connectionChannel: (any Channel)?
 
     // Private mutable state
     // This view is set in the call the `start` and is required for operation. It uses
     // an implicitly unwrapped optionals because Swift's initialization rules prevent
     // passing 'self' method references during init.
-    private var connectionView: SwiftNetworkQUICConnection<Consumer>.NewFlowView!
-    private var lowerProtocol: LowerProtocol?
+    @usableFromInline
+    internal var connectionView: SwiftNetworkQUICConnection<Consumer>.NewFlowView!
+    @usableFromInline
+    internal var lowerProtocol: LowerProtocol?
 
-    private var datagramListener: BaseDatagramListenerLinkage
+    @usableFromInline
+    internal var datagramListener: BaseDatagramListenerLinkage
 
     // Internal mutable state
+    @usableFromInline
     var keepAliveInterval: Duration?
 
     /// The stream table inbound flows attach to, or nil if inbound streams become
     /// child channels.
+    @usableFromInline
     var streamTable: QUICStreamTable<Consumer>?
 
+    @inlinable
     internal init?(
         local: Endpoint,
         remote: Endpoint,
@@ -129,12 +151,14 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
 
     // Set the parent (connection) channel that inbound streams will use as their parent.
     // Called once the connection child channel has been created.
+    @inlinable
     func setConnectionChannel(_ channel: any Channel) {
         self.connectionChannel = channel
     }
 
     // Drop the strong reference to the connection channel, breaking the channel <-> connection
     // retain cycle once the channel has gone inactive.
+    @inlinable
     func clearConnectionChannel() {
         self.connectionChannel = nil
     }
@@ -145,6 +169,7 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
     ///
     /// - Parameters:
     ///     - logMessage: The logMessage that is fetched by an autoclosure.  For performance reasons we could gate this behind a flag.
+    @inlinable
     func log(_ logMessage: @autoclosure () -> String) {
         #if DEBUG
         let message = logMessage()
@@ -153,6 +178,7 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
     }
 
     // Start the new flow handler
+    @inlinable
     func start(
         _ view: SwiftNetworkQUICConnection<Consumer>.NewFlowView,
         in eventContext: inout NetworkContext.EventContext
@@ -165,18 +191,21 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
     // Fetch QUIC metadata via the main connection (listener) linkage.
     // `connectionMetadata.activeConnectionIDLimit` is the peer's advertised cap
     // on how many connection IDs we may issue (RFC 9000 §18.2).
+    @inlinable
     func getConnectionMetadata(in eventContext: inout NetworkContext.EventContext) -> ProtocolMetadata<QUICProtocol>? {
         self.lowerProtocol?.invokeGetMetadata(for: self.identifier, in: &eventContext)
             as? ProtocolMetadata<QUICProtocol>
     }
 
     // Stop the new flow handler
+    @inlinable
     func stop(error: NetworkError? = nil, in eventContext: inout NetworkContext.EventContext) {
         log("stop")
         self.lowerProtocol?.invokeDisconnect(error: error, for: self.identifier, in: &eventContext)
     }
 
     // Teardown the new flow handler
+    @inlinable
     internal func teardown(in eventContext: inout NetworkContext.EventContext) {
         do throws(NetworkError) {
             let lower = self.lowerProtocol.take()
@@ -187,18 +216,21 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
         self.unregisterEventManager(in: &eventContext)
     }
 
+    @inlinable
     func outboundBatching(_ isEnabled: Bool, in eventContext: inout NetworkContext.EventContext) {
         let event: ApplicationEvent = isEnabled ? .outboundDataBatchStart : .outboundDataBatchEnd
         self.lowerProtocol?.invokeApplicationEvent(event: event, for: self.identifier, in: &eventContext)
     }
 
     // Received connected event
+    @inlinable
     func handleConnectedEvent(for instance: InstanceIdentifier, in eventContext: inout NetworkContext.EventContext) {
         log("connected received")
         self.connectionView.connected(in: &eventContext)
     }
 
     // Received disconnected event
+    @inlinable
     func handleDisconnectedEvent(
         error: SwiftNetwork.NetworkError?,
         for instance: InstanceIdentifier,
@@ -211,6 +243,7 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
 
     // Receive a new inbound flow and either give it a slot in the stream table or
     // create a QUICChannelStreamHandler for it.
+    @inlinable
     internal func handleNewInboundFlowEvent(
         flowInstance: InstanceIdentifier,
         flowMetadata: AbstractProtocolMetadata?,
@@ -279,7 +312,8 @@ final class QUICChannelNewFlowHandler<Consumer: QUICStreamConsumer & ~Copyable>:
         }
     }
 
-    private func attachInboundFlowToTable(
+    @inlinable
+    internal func attachInboundFlowToTable(
         _ table: QUICStreamTable<Consumer>,
         lowerProtocol: BaseStreamListenerLinkage,
         flowInstance: InstanceIdentifier,
@@ -321,6 +355,7 @@ extension QUICChannelNewFlowHandler: ProtocolInstance where Consumer: ~Copyable 
 
 @available(anyAppleOS 27, *)
 extension QUICChannelNewFlowHandler where Consumer: ~Copyable {
+    @usableFromInline
     func handleNetworkProtocolEvent(
         event: SwiftNetwork.NetworkProtocolEvent,
         for instance: InstanceIdentifier,
@@ -373,6 +408,7 @@ extension QUICChannelNewFlowHandler where Consumer: ~Copyable {
     }
 
     /// Unused: nothing calls this witness on this type, so it only throws `ENOTSUP`.
+    @usableFromInline
     func invokeAttachLowerProtocol(
         _ lowerProtocol: BaseStreamListenerLinkage,
         remote: SwiftNetwork.Endpoint?,
@@ -384,6 +420,7 @@ extension QUICChannelNewFlowHandler where Consumer: ~Copyable {
     }
 
     // Request association of a new connection ID that our peer can use to contact us.
+    @inlinable
     func requestAssociationOfConnectionID(
         _ connectionID: QUICConnectionID,
         statelessResetToken: SwiftNetwork.QUICStatelessResetToken,
@@ -403,6 +440,7 @@ extension QUICChannelNewFlowHandler where Consumer: ~Copyable {
     }
 
     // Request retirement of a connection ID that we are using to address our peer.
+    @inlinable
     func requestsRetirementOfConnectionID(
         _ connectionID: QUICConnectionID,
         in eventContext: inout NetworkContext.EventContext
@@ -432,6 +470,7 @@ extension QUICChannelNewFlowHandler where Consumer: ~Copyable {
     /// the flow, which QUIC acts on when the handshake completes.
     ///
     /// - Returns: The transport for the attached flow, or `nil` if it could not be attached.
+    @inlinable
     func attachDatagramFlow() -> QUICDatagramTransport<Consumer>? {
         #if DEBUG
         assert(!self.callouts.isInsideStack, "Attaching a new flow requires that no event context is held")

@@ -12,7 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
+public import NIOCore
 
 /// The routing table for a QUIC handler's connections.
 ///
@@ -21,18 +21,23 @@ import NIOCore
 /// invalidates a handle, so a connection with no routes left is unreachable by the peer but still
 /// identifiable, and is removed with ``remove(_:)`` when it closes.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct ConnectionRegistry<Value> {
     // Note: 'connections' and 'connectionIDs' are separate: this avoids the  `values` iterator
     // retaining the IDs array each time it's called (which can be frequent, e.g. on writability
     // changes).
 
     /// Connections, keyed by their handle.
-    private var connections: [ConnectionHandle: Value]
+    @usableFromInline
+    internal var connections: [ConnectionHandle: Value]
     /// The IDs for a given connection handle.
-    private var connectionIDs: [ConnectionHandle: [QUICConnectionID]]
+    @usableFromInline
+    internal var connectionIDs: [ConnectionHandle: [QUICConnectionID]]
     /// The handle each connection ID routes to.
-    private var handles: [QUICConnectionID: ConnectionHandle]
+    @usableFromInline
+    internal var handles: [QUICConnectionID: ConnectionHandle]
 
+    @inlinable
     init() {
         self.connections = [:]
         self.connectionIDs = [:]
@@ -43,16 +48,19 @@ struct ConnectionRegistry<Value> {
     ///
     /// This counts connections, not routes: a connection with `n` connection IDs contributes
     /// `1`, not `n`.
+    @inlinable
     var count: Int {
         self.connections.count
     }
 
     /// Every connection in the registry, in no particular order.
+    @inlinable
     var values: [ConnectionHandle: Value].Values {
         self.connections.values
     }
 
     /// Returns the connection `connectionID` routes to, or `nil` if it routes nowhere.
+    @inlinable
     subscript(connectionID: QUICConnectionID) -> Value? {
         if let handle = self.handles[connectionID] {
             return self.connections[handle]
@@ -68,6 +76,7 @@ struct ConnectionRegistry<Value> {
     ///   - handle: The connection's handle. Must not already be in the registry.
     ///   - connectionID: The connection ID the connection is initially routable by. Must not
     ///     already route to a connection.
+    @inlinable
     mutating func insert(_ value: Value, forHandle handle: ConnectionHandle, connectionID: QUICConnectionID) {
         precondition(!self.connections.keys.contains(handle), "Handle \(handle) is already registered")
         precondition(self.handles[connectionID] == nil, "Connection ID \(connectionID) already routes to a connection")
@@ -84,6 +93,7 @@ struct ConnectionRegistry<Value> {
     /// - Returns: `true` if the route was added; `false` if `handle` is unknown or
     ///   `connectionID` already routes somewhere.
     @discardableResult
+    @inlinable
     mutating func associate(_ connectionID: QUICConnectionID, with handle: ConnectionHandle) -> Bool {
         guard self.connections.keys.contains(handle) else { return false }
         guard self.handles[connectionID] == nil else { return false }
@@ -107,6 +117,7 @@ struct ConnectionRegistry<Value> {
     ///   routed to a connection other than `handle`.
     /// - Complexity: O(*c*) where *c* is the number of connection IDs routing to the connection.
     @discardableResult
+    @inlinable
     mutating func retire(_ connectionID: QUICConnectionID, from handle: ConnectionHandle) -> Bool {
         guard self.handles[connectionID] == handle else { return false }
 
@@ -123,6 +134,7 @@ struct ConnectionRegistry<Value> {
     /// - Returns: The removed connection, or `nil` if `handle` is unknown.
     /// - Complexity: O(*c*) where *c* is the number of connection IDs routing to the connection.
     @discardableResult
+    @inlinable
     mutating func remove(_ handle: ConnectionHandle) -> Value? {
         guard let value = self.connections.removeValue(forKey: handle) else { return nil }
 
@@ -137,6 +149,7 @@ struct ConnectionRegistry<Value> {
 
 /// What the registry needs from a connection.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICConnectionRegistryView {
     func shutdown(promise: EventLoopPromise<Void>?)
     func forceClose()
@@ -218,6 +231,7 @@ extension ConnectionRegistry where Value: QUICConnectionRegistryView {
         }
     }
 
+    @inlinable
     func notifyParentChannelWritabilityChanged(_ writable: Bool) {
         for view in self.values {
             view.parentChannelWritabilityChanged(to: writable)

@@ -12,10 +12,11 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// What a stream table needs to attach a locally-opened stream to the stack.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICStreamOpener {
     /// The connection's stream listener.
     let listener: BaseStreamListenerLinkage
@@ -25,11 +26,19 @@ struct QUICStreamOpener {
 
     let context: NetworkContext
 
+    @usableFromInline
+    init(listener: BaseStreamListenerLinkage, connection: InstanceIdentifier, context: NetworkContext) {
+        self.listener = listener
+        self.connection = connection
+        self.context = context
+    }
+
     /// Attaches a new outbound flow for a stream.
     ///
     /// The new flow's linkage is delivered synchronously via the callback
     /// `upperProtocol.invokeAttachLowerProtocol`, which will
     /// assign it to `QUICStreamTable._pendingAttachLinkage`.
+    @usableFromInline
     func attach(
         isUnidirectional: Bool,
         upperProtocol: BaseInboundStreamLinkage

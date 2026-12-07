@@ -12,11 +12,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 @available(anyAppleOS 27, *)
 extension NIOQUIC.QUICConnectionID {
     /// Creates a NIOQUIC connection ID from a SwiftNetwork connection ID.
+    @usableFromInline
     init(_ connectionID: SwiftNetwork.QUICConnectionID) {
         self.init(
             bytes: connectionID.connectionIDStorage,
@@ -28,6 +29,7 @@ extension NIOQUIC.QUICConnectionID {
 @available(anyAppleOS 27, *)
 extension SwiftNetwork.QUICConnectionID {
     /// Creates a SwiftNetwork connection ID from a NIOQUIC connection ID.
+    @usableFromInline
     init(_ connectionID: NIOQUIC.QUICConnectionID) {
         self.init(
             storage: connectionID.bytes,

@@ -13,7 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 public import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// The state of a stream recorded by the transport.
 @available(anyAppleOS 27, *)
@@ -34,10 +34,12 @@ struct QUICStreamTransportState: ~Copyable {
     var core: QUICStreamCore
 
     /// Pending events for this slot for `SwiftNetwork`.
+    @usableFromInline
     var eventManager: ProtocolEventManager
 
     /// The identifier of the flow this stream is attached to, which the table indexes it by. None
     /// until the stream attaches.
+    @usableFromInline
     var flowIdentifier: InstanceIdentifier
 
     /// Why the stream closed, as the consumer sees it.
@@ -53,6 +55,7 @@ struct QUICStreamTransportState: ~Copyable {
     var stopSendingCode: QUICApplicationErrorCode?
 
     /// Why the stream closed, as the stack and the peer see it.
+    @usableFromInline
     var disconnectError: NetworkError?
 
     /// Set while a view over this slot is live.

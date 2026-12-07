@@ -12,17 +12,22 @@
 //
 //===----------------------------------------------------------------------===//
 
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// A protocol instance that exists only to enter the stack on behalf of code with no instance of its
 /// own: the stream table's operations, which act for streams that aren't `ProtocolInstance`s.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class EventContextAnchor: ProtocolInstance {
+    @usableFromInline
     let context: NetworkContext
+    @usableFromInline
     var identifier: InstanceIdentifier
+    @usableFromInline
     var eventManager: ProtocolEventManager
 
     /// Registers with `context`, which acquires the event context: must be called with none held.
+    @usableFromInline
     init(context: NetworkContext) {
         self.context = context
         var eventManager = ProtocolEventManager()

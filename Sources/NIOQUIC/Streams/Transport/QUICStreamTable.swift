@@ -14,7 +14,7 @@
 
 public import DequeModule
 public import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 @available(anyAppleOS 27, *)
 @usableFromInline
@@ -46,6 +46,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     /// The stack delivers a stream's events `for` the flow that sent them, not for the identifier
     /// this table registered for the stream, so this is how the `ExternalInboundStreamLinkage`
     /// witnesses resolve an event back to its stream.
+    @usableFromInline
     var _byFlowIdentifier: [InstanceIdentifier: QUICStreamHandle]
 
     /// The identifier of whichever stream is currently being attached to the stack.
@@ -58,6 +59,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     /// Not `private`: the `identifier` witness that reads this lives in
     /// `QUICStreamTable+ExternalInboundStreamLinkage.swift`, a different file. Only the witness
     /// has to be `@usableFromInline`.
+    @usableFromInline
     var _pendingAttachIdentifier: InstanceIdentifier
 
     /// Store the lower linkage for a stream during calls to `open`.
@@ -72,6 +74,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     /// Not `private`, for the same reason as `_pendingAttachIdentifier` above: written from
     /// `invokeAttachLowerProtocol` in `QUICStreamTable+ExternalInboundStreamLinkage.swift`, a
     /// different file.
+    @usableFromInline
     var _pendingAttachLinkage: BaseOutboundStreamLinkage?
 
     /// Whether there is any pending output that needs to be drained by the connection.
@@ -80,6 +83,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
 
     /// Used for attaching locally opened streams to the `SwiftNetwork` stack. `nil` if
     /// the table isn't associated with a connection.
+    @usableFromInline
     var opener: QUICStreamOpener?
 
     /// Requests that the owning connection drains this table out of band.
@@ -97,21 +101,26 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     var inReadLoop: Bool
 
     /// The role of the local peer.
+    @usableFromInline
     let role: Role
 
     /// Context for the `SwiftNetwork` stack.
+    @usableFromInline
     let context: NetworkContext
 
     /// The connection's queued callouts. The table's operations acquire the context through it.
+    @usableFromInline
     let callouts: QUICCallouts
 
     /// The instance the table's operations enter the stack as.
     ///
     /// Registered for the table's lifetime, and retired by ``retireAnchor()``, which must run
     /// before the table is released: the anchor's event manager traps on deinit otherwise.
+    @usableFromInline
     let anchor: EventContextAnchor
 
     /// Creates a table. Must be called with no event context held: it registers the table's anchor.
+    @inlinable
     init(role: Role, context: NetworkContext, callouts: QUICCallouts) {
         self._transportStates = QUICStreamSlots()
         self._consumerStates = QUICStreamConsumerStates()
@@ -153,6 +162,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     }
 
     /// Whether the table has closed: its anchor is retired, and it takes no new streams.
+    @inlinable
     var isClosed: Bool {
         self.anchor.identifier.isNone
     }
@@ -196,6 +206,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// Returns whether there is output pending, and clears the pending output state.
+    @inlinable
     func clearOutputPending() -> Bool {
         let hadOutputPending = self._outputPending
         self._outputPending = false
@@ -235,6 +246,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// manager. Also stashes it as the identifier `ExternalInboundStreamLinkage.identifier` will
     /// report on the very next `BaseInboundStreamLinkage(external: self)` construction — call
     /// this immediately before that construction, not before.
+    @inlinable
     func registerIdentifier(
         for handle: QUICStreamHandle,
         in eventContext: inout NetworkContext.EventContext
@@ -249,6 +261,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
 
     /// As ``registerIdentifier(for:in:)``, for use with no event context held: registering then
     /// acquires the context itself.
+    @inlinable
     func registerIdentifier(for handle: QUICStreamHandle) -> InstanceIdentifier {
         guard let transport = self._transportStates.pointer(for: handle) else {
             preconditionFailure("slot for \(handle) was recycled before it could be registered")
@@ -262,6 +275,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// flow's identifier, which is what the stack's events for the stream arrive `for`.
     ///
     /// Call before connecting the stream: connecting hands over the events the flow buffered.
+    @inlinable
     func attach(_ handle: QUICStreamHandle, identifier: InstanceIdentifier, linkage: BaseOutboundStreamLinkage) {
         guard let transport = self._transportStates.pointer(for: handle) else {
             preconditionFailure("slot for \(handle) was recycled while its flow was attaching")
@@ -273,7 +287,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// Records the ID the stack assigned, indexes it, and connects the stream's state machine.
-    @usableFromInline
+    @inlinable
     func assignID(_ id: QUICStreamID, to handle: QUICStreamHandle) {
         guard let pointer = self._transportStates.pointer(for: handle) else { return }
 
@@ -290,7 +304,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// The handle for a stream ID, or `nil` if no live stream has it.
-    @usableFromInline
+    @inlinable
     func handle(forID id: QUICStreamID) -> QUICStreamHandle? {
         if let handle = self._byID[id], self._transportStates.containsValue(for: handle) {
             return handle
@@ -335,7 +349,8 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// The direction of a stream from its ID and this endpoint's role.
-    private func direction(of id: QUICStreamID) -> QUICStreamDirection {
+    @inlinable
+    internal func direction(of id: QUICStreamID) -> QUICStreamDirection {
         switch id.type {
         case .clientInitiatedBidirectional, .serverInitiatedBidirectional:
             return .bidirectional
@@ -352,6 +367,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
 @available(anyAppleOS 27, *)
 extension QUICStreamTable where Consumer: ~Copyable {
     /// The stack assigned the stream its ID.
+    @inlinable
     func streamConnected(_ handle: QUICStreamHandle, in eventContext: inout NetworkContext.EventContext) {
         guard let transport = self._transportStates.pointer(for: handle) else { return }
 
@@ -373,6 +389,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// The stream disconnected.
+    @inlinable
     func streamDisconnected(_ handle: QUICStreamHandle, error: NetworkError?) {
         guard let transport = self._transportStates.pointer(for: handle) else { return }
 
@@ -385,6 +402,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// The peer sent RESET\_STREAM.
+    @inlinable
     func peerResetStream(_ handle: QUICStreamHandle, code: QUICApplicationErrorCode) {
         guard let transport = self._transportStates.pointer(for: handle) else { return }
 
@@ -395,6 +413,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// The peer sent STOP\_SENDING.
+    @inlinable
     func peerStoppedSending(
         _ handle: QUICStreamHandle,
         code: QUICApplicationErrorCode,
@@ -416,6 +435,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// Hand each ready stream to the consumer.
     ///
     /// Holds no event context while the consumer runs: its stream operations each acquire one.
+    @inlinable
     func drain(into consumer: inout Consumer) {
         self.outOfBandDrainRequested = false
 
@@ -537,7 +557,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// slot.
     ///
     /// Acquires the event context only to recycle the slot.
-    @usableFromInline
+    @inlinable
     func finishVisit(_ handle: QUICStreamHandle, presented: QUICStreamEvents) {
         if presented.contains(.closed) {
             self.vacateSlot(handle)
@@ -565,6 +585,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     ///
     /// - Precondition: The slot has no consumer state. `_remove` would release it with the event
     ///   context held, and its deinit is consumer code: use ``vacateSlot(_:)`` for such a slot.
+    @inlinable
     func vacateSlot(_ handle: QUICStreamHandle, in eventContext: inout NetworkContext.EventContext) {
         assert(
             self._transportStates.pointer(for: handle)?.pointee.hasState != true,
@@ -577,6 +598,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
 
     /// As ``vacateSlot(_:in:)``, but acquires the event context itself, and releases the consumer's
     /// state for the stream only once that acquisition has ended.
+    @inlinable
     func vacateSlot(_ handle: QUICStreamHandle) {
         let state = self.takeConsumerState(for: handle)
         self.withEventContext { eventContext in
@@ -588,7 +610,8 @@ extension QUICStreamTable where Consumer: ~Copyable {
 
     /// Moves the consumer's state for `handle`'s stream out of the table, for the caller to release
     /// once no event context is held.
-    private func takeConsumerState(for handle: QUICStreamHandle) -> Consumer.StreamState? {
+    @inlinable
+    internal func takeConsumerState(for handle: QUICStreamHandle) -> Consumer.StreamState? {
         if self._transportStates.pointer(for: handle) == nil {
             return nil
         }
@@ -598,7 +621,8 @@ extension QUICStreamTable where Consumer: ~Copyable {
     /// Closes a slot's stream core and vacates the slot.
     ///
     /// - Parameter handle: The handle the visit was made with.
-    private func _remove(handle: QUICStreamHandle, in eventContext: inout NetworkContext.EventContext) {
+    @inlinable
+    internal func _remove(handle: QUICStreamHandle, in eventContext: inout NetworkContext.EventContext) {
         guard let transport = self._transportStates.pointer(for: handle) else { return }
 
         if let id = transport.pointee.core.id {
@@ -623,7 +647,8 @@ extension QUICStreamTable where Consumer: ~Copyable {
     ///
     /// Only a `ProtocolInstance` can unregister an event manager, and a slot isn't one, so the
     /// manager moves into a `SlotRegistration` to be unregistered.
-    private func unregisterEventManager(
+    @inlinable
+    internal func unregisterEventManager(
         of transport: inout QUICStreamTransportState,
         in eventContext: inout NetworkContext.EventContext
     ) {
@@ -681,6 +706,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     ///
     /// The anchor is never a callee. The operations here call QUIC stream flows, whose parent, the
     /// `QUICConnection`, is idle wherever consumer code runs.
+    @inlinable
     func withEventContext<R, E: Error>(
         _ body: (inout NetworkContext.EventContext) throws(E) -> R
     ) throws(E) -> R {
@@ -705,7 +731,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     ///
     /// Acquires the event context only for each pull from the stack, so `body` runs with nothing
     /// held.
-    @usableFromInline
+    @inlinable
     func read(
         _ transport: UnsafeMutablePointer<QUICStreamTransportState>,
         minContiguous: Int,
@@ -719,7 +745,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// How many bytes the stream `transport` belongs to will accept right now.
-    @usableFromInline
+    @inlinable
     func writableBytes(_ transport: UnsafeMutablePointer<QUICStreamTransportState>) -> Int {
         self.withEventContext { eventContext in
             transport.pointee.core.writableBytes(in: &eventContext)
@@ -727,7 +753,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// Writes the queued data of the stream `transport` belongs to.
-    @usableFromInline
+    @inlinable
     func flush(_ transport: UnsafeMutablePointer<QUICStreamTransportState>, fin: Bool) throws {
         try self.withEventContext { eventContext in
             try transport.pointee.core.flush(fin: fin, in: &eventContext)
@@ -735,7 +761,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// Resets the send side of the stream `transport` belongs to.
-    @usableFromInline
+    @inlinable
     func sendResetStream(_ transport: UnsafeMutablePointer<QUICStreamTransportState>, code: QUICApplicationErrorCode) {
         self.withEventContext { eventContext in
             transport.pointee.core.sendResetStream(code: code, in: &eventContext)
@@ -743,7 +769,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
     }
 
     /// Closes the receive side of the stream `transport` belongs to.
-    @usableFromInline
+    @inlinable
     func sendStopSending(_ transport: UnsafeMutablePointer<QUICStreamTransportState>, code: QUICApplicationErrorCode) {
         self.withEventContext { eventContext in
             transport.pointee.core.sendStopSending(code: code, in: &eventContext)
@@ -754,8 +780,19 @@ extension QUICStreamTable where Consumer: ~Copyable {
 /// A slot's event manager, moved out of the slot to be unregistered: see
 /// `QUICStreamTable.unregisterEventManager(of:in:)`.
 @available(anyAppleOS 27, *)
-private struct SlotRegistration: ProtocolInstance, ~Copyable {
+@usableFromInline
+internal struct SlotRegistration: ProtocolInstance, ~Copyable {
+    @usableFromInline
     let context: NetworkContext
+    @usableFromInline
     var identifier: InstanceIdentifier
+    @usableFromInline
     var eventManager: ProtocolEventManager
+
+    @inlinable
+    init(context: NetworkContext, identifier: InstanceIdentifier, eventManager: consuming ProtocolEventManager) {
+        self.context = context
+        self.identifier = identifier
+        self.eventManager = eventManager
+    }
 }

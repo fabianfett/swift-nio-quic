@@ -69,6 +69,7 @@ import Darwin
 
 /// A state machine managing the QUIC connection lifecycle.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICConnectionStateMachine: ~Copyable {
     /// The possible states of a QUIC connection.
     enum State: ~Copyable {
@@ -214,6 +215,7 @@ struct QUICConnectionStateMachine: ~Copyable {
 
     internal var state: State
 
+    @usableFromInline
     init() {
         self.state = .connecting(.init())
     }
@@ -224,6 +226,7 @@ struct QUICConnectionStateMachine: ~Copyable {
 
     // MARK: - State Queries
 
+    @usableFromInline
     var stateDescription: String {
         switch self.state {
         case .connecting:
@@ -299,6 +302,7 @@ struct QUICConnectionStateMachine: ~Copyable {
 
     /// Returns `true` if data can be read from or written to streams.
     /// Only valid in the connected state.
+    @usableFromInline
     var canProcessData: Bool {
         switch self.state {
         case .connected:
@@ -316,6 +320,7 @@ struct QUICConnectionStateMachine: ~Copyable {
 
     /// Returns `true` if the connection is in any termination state
     /// (closing, draining, or closed).
+    @usableFromInline
     var isTerminating: Bool {
         switch self.state {
         case .closing:
@@ -401,11 +406,13 @@ struct QUICConnectionStateMachine: ~Copyable {
 
     // MARK: - Transitions
 
+    @usableFromInline
     enum ReceiveConnectedEventAction: ~Copyable {
         case logConnectionEstablished
         case invalidTransition
     }
 
+    @usableFromInline
     mutating func receiveConnectedEvent() -> ReceiveConnectedEventAction {
         switch consume self.state {
         case .connecting(let connecting):
@@ -622,12 +629,14 @@ struct QUICConnectionStateMachine: ~Copyable {
         }
     }
 
+    @usableFromInline
     enum OutOfBandWriteRequestAction: ~Copyable {
         case unexpectedRequest
         case triggerEvent
         case ignoreRequest
     }
 
+    @usableFromInline
     mutating func receiveOutOfBandWriteRequest(
         hasView: Bool
     ) -> OutOfBandWriteRequestAction {

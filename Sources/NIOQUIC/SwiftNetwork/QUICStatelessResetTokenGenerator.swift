@@ -13,7 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 import Crypto
-import NIOCore
+public import NIOCore
 @_spi(ProtocolProvider) import SwiftNetwork
 
 @available(anyAppleOS 27, *)
@@ -95,6 +95,7 @@ extension QUICStatelessResetToken.Generator {
     ///     prohibit amplification.
     ///   - allocator: The allocator for the returned buffer.
     /// - Returns: The datagram, or `nil` if no valid reset fits below `triggeringPacketLength`.
+    @usableFromInline
     func statelessResetPacket(
         for connectionID: QUICConnectionID,
         triggeringPacketLength: Int,

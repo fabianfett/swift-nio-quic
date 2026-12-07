@@ -29,6 +29,7 @@ public struct QUICStreamCreator: Sendable, NIOQUICHelpers.QUICStreamCreator {
             ) -> Void
         >
 
+    @usableFromInline
     init(
         eventLoop: any EventLoop,
         role: Role,

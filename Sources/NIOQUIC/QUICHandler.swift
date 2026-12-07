@@ -17,7 +17,8 @@ public import NIOCore
 import X509
 
 @available(anyAppleOS 27, *)
-private enum MultiplexerContinuation<Consumer: QUICStreamConsumer & ~Copyable> {
+@usableFromInline
+internal enum MultiplexerContinuation<Consumer: QUICStreamConsumer & ~Copyable> {
     case connectionMultiplexerContinuation(
         any ConnectionMultiplexerContinuation<QUICConnectionChannel<Consumer>>
     )
@@ -73,7 +74,8 @@ private enum MultiplexerContinuation<Consumer: QUICStreamConsumer & ~Copyable> {
 ///
 @available(anyAppleOS 27, *)
 public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
-    private enum State {
+    @usableFromInline
+    enum State {
         case accepting
         case shuttingDown(EventLoopPromise<Void>)
         case shutdown(EventLoopFuture<Void>)
@@ -83,47 +85,64 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
     public let udpChannel: any Channel
 
     /// The QUIC configuration.
-    private let quicConfiguration: QUICConfiguration
+    @usableFromInline
+    internal let quicConfiguration: QUICConfiguration
 
     /// A registry of connections.
-    private var connectionRegistry: ConnectionRegistry<QUICConnectionChannel<Consumer>.TransportView>
+    @usableFromInline
+    internal var connectionRegistry: ConnectionRegistry<QUICConnectionChannel<Consumer>.TransportView>
     /// Decides whether new connections may be admitted.
-    private var connectionAdmissionController: ConnectionAdmissionController
+    @usableFromInline
+    internal var connectionAdmissionController: ConnectionAdmissionController
 
     /// How new connections are surfaced to the user: either a multiplexer continuation or a pair
     /// of initializer closures.
-    private var multiplexerContinuation: MultiplexerContinuation<Consumer>?
+    @usableFromInline
+    internal var multiplexerContinuation: MultiplexerContinuation<Consumer>?
     /// The event loop of the channel we are added to.
-    private let eventLoop: any EventLoop
+    @usableFromInline
+    internal let eventLoop: any EventLoop
     /// The logger used everywhere.
-    private let logger: Logger
+    @usableFromInline
+    internal let logger: Logger
     /// The generator used for creating source connection IDs for new connections.
-    private var connectionIDGenerator: any QUICConnectionID.Generator
+    @usableFromInline
+    internal var connectionIDGenerator: any QUICConnectionID.Generator
     /// The generator for stateless reset tokens (RFC 9000 § 10.3.2).
     ///
     /// Derives the stateless reset tokens for the connection IDs issued by this handler's
     /// connections, and for the resets this handler sends on their behalf once they are gone.
-    private let statelessResetTokenGenerator: any QUICStatelessResetToken.Generator
+    @usableFromInline
+    internal let statelessResetTokenGenerator: any QUICStatelessResetToken.Generator
     /// Our current state.
-    private var state: State = .accepting
+    @usableFromInline
+    internal var state: State = .accepting
     /// Boolean to indicate if we wrote something.
-    private var didWrite = false
+    @usableFromInline
+    internal var didWrite = false
     /// Whether we're expecting a channelReadComplete. This is used to delay flushing the channel until the a read complete is received.
-    private var expectingChannelReadComplete: Bool = false
+    @usableFromInline
+    internal var expectingChannelReadComplete: Bool = false
     /// Connections which read at least one datagram in the read loop.
-    private var connectionsAwaitingReadComplete: [QUICConnectionChannel<Consumer>.TransportView] = []
+    @usableFromInline
+    internal var connectionsAwaitingReadComplete: [QUICConnectionChannel<Consumer>.TransportView] = []
     /// The context of the channel handler.
-    private var context: ChannelHandlerContext?
+    @usableFromInline
+    internal var context: ChannelHandlerContext?
     /// The next connection handle to use. Don't use directly, use `nextConnectionHandle()` instead.
-    private var connectionHandle: ConnectionHandle
+    @usableFromInline
+    internal var connectionHandle: ConnectionHandle
     /// Verifies the server identitfy.
     private var asyncVerifierRunner: AsyncVerifierRunner?
     /// Provide certificates and signature to authenticate.
-    private var authenticator: Authenticator?
+    @usableFromInline
+    internal var authenticator: Authenticator?
     /// Makes a consumer for a given connection, `nil` if stream channels are used.
-    private let makeConsumer: ((QUICStreamConnection<Consumer>) -> Consumer)?
+    @usableFromInline
+    internal let makeConsumer: ((QUICStreamConnection<Consumer>) -> Consumer)?
 
-    private func nextConnectionHandle() -> ConnectionHandle {
+    @inlinable
+    internal func nextConnectionHandle() -> ConnectionHandle {
         let handle = self.connectionHandle
         self.connectionHandle.formNext()
         return handle
@@ -304,7 +323,8 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
     /// already ended and no 'channelReadComplete' is coming for this packet, so the end of the read
     /// loop is signalled here instead. Without it the packet — an INITIAL, so the whole handshake —
     /// waits for the peer to retransmit.
-    private func deliverFirstPacket(
+    @inlinable
+    internal func deliverFirstPacket(
         _ envelope: AddressedEnvelope<ByteBuffer>,
         to view: QUICConnectionChannel<Consumer>.TransportView
     ) {
@@ -318,7 +338,8 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
         }
     }
 
-    private func deliverPacket(
+    @inlinable
+    internal func deliverPacket(
         _ envelope: AddressedEnvelope<ByteBuffer>,
         to view: QUICConnectionChannel<Consumer>.TransportView
     ) {
@@ -329,7 +350,8 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
         }
     }
 
-    private func notifyPendingReadCompletions() {
+    @inlinable
+    internal func notifyPendingReadCompletions() {
         for view in self.connectionsAwaitingReadComplete {
             view.parentChannelReadComplete()
         }
@@ -337,7 +359,8 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
         self.connectionsAwaitingReadComplete.removeAll(keepingCapacity: true)
     }
 
-    private func connectionDidClose(_ handle: ConnectionHandle) {
+    @inlinable
+    internal func connectionDidClose(_ handle: ConnectionHandle) {
         self.eventLoop.assertInEventLoop()
         self.connectionRegistry.remove(handle)
     }
@@ -353,7 +376,8 @@ public final class QUICHandler<Consumer: QUICStreamConsumer & ~Copyable> {
     /// - Parameters:
     ///   - header: The parsed header of the unroutable packet.
     ///   - envelope: The datagram it arrived in.
-    private func trySendStatelessReset(
+    @inlinable
+    internal func trySendStatelessReset(
         for header: QUICPacketHeader,
         triggeredBy envelope: AddressedEnvelope<ByteBuffer>
     ) {
@@ -706,6 +730,7 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
     public typealias InboundIn = AddressedEnvelope<ByteBuffer>
     public typealias OutboundOut = AddressedEnvelope<ByteBuffer>
 
+    @inlinable
     public func handlerAdded(context: ChannelHandlerContext) {
         self.logger.trace("QUICHandler added to channel pipeline")
         self.context = context
@@ -743,6 +768,7 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
         }
     }
 
+    @inlinable
     public func channelWritabilityChanged(context: ChannelHandlerContext) {
         self.logger.trace(
             "QUICHandlers' parent channel writability changed",
@@ -755,6 +781,7 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
         self.connectionRegistry.notifyParentChannelWritabilityChanged(isWritable)
     }
 
+    @inlinable
     public func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         self.expectingChannelReadComplete = true
         // Use a specific type for the generic to allow the compiler to specialize the calls.
@@ -887,6 +914,7 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
         }
     }
 
+    @inlinable
     public func channelReadComplete(context: ChannelHandlerContext) {
         self.logger.trace("QUICHandler read complete")
 
@@ -919,7 +947,8 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
         }
     }
 
-    private func acceptNewConnection(
+    @inlinable
+    internal func acceptNewConnection(
         for addressedEnvelope: AddressedEnvelope<ByteBuffer>,
         sourceConnectionID: QUICConnectionID?,
         destinationConnectionID: QUICConnectionID,
@@ -1103,6 +1132,7 @@ extension QUICHandler: ChannelInboundHandler where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICHandler where Consumer: ~Copyable {
+    @inlinable
     internal func writeDatagram(
         _ envelope: AddressedEnvelope<ByteBuffer>,
         promise: EventLoopPromise<Void>?
@@ -1126,6 +1156,7 @@ extension QUICHandler where Consumer: ~Copyable {
         context.write(NIOAny(envelope), promise: promise)
     }
 
+    @inlinable
     internal func flush() {
         if self.didWrite && !self.expectingChannelReadComplete {
             self.logger.trace("QUICHandler flushing")
@@ -1134,6 +1165,7 @@ extension QUICHandler where Consumer: ~Copyable {
         }
     }
 
+    @inlinable
     internal func read() {
         self.logger.trace("QUICHandler read from child channel")
         self.context?.read()
@@ -1142,14 +1174,18 @@ extension QUICHandler where Consumer: ~Copyable {
 
 @available(anyAppleOS 27, *)
 extension QUICHandler where Consumer: ~Copyable {
+    @usableFromInline
     struct ChildView: QUICTransport {
-        private let handler: QUICHandler
+        @usableFromInline
+        internal let handler: QUICHandler
 
+        @inlinable
         init(_ handler: QUICHandler) {
             handler.eventLoop.assertInEventLoop()
             self.handler = handler
         }
 
+        @inlinable
         func writeDatagram(
             _ envelope: AddressedEnvelope<ByteBuffer>,
             promise: EventLoopPromise<Void>?
@@ -1157,10 +1193,12 @@ extension QUICHandler where Consumer: ~Copyable {
             self.handler.writeDatagram(envelope, promise: promise)
         }
 
+        @inlinable
         func flush() {
             self.handler.flush()
         }
 
+        @inlinable
         func read() {
             self.handler.read()
         }
@@ -1173,24 +1211,31 @@ extension QUICHandler.ChildView: Sendable where Consumer: ~Copyable {}
 
 @available(anyAppleOS 27, *)
 extension QUICHandler where Consumer: ~Copyable {
+    @usableFromInline
     struct RegistrarView: QUICConnectionIDRegistrar {
-        private let handler: QUICHandler
-        private let handle: ConnectionHandle
+        @usableFromInline
+        internal let handler: QUICHandler
+        @usableFromInline
+        internal let handle: ConnectionHandle
 
+        @inlinable
         init(_ handler: QUICHandler, handle: ConnectionHandle) {
             handler.eventLoop.assertInEventLoop()
             self.handler = handler
             self.handle = handle
         }
 
+        @inlinable
         func associate(_ newID: QUICConnectionID) -> Bool {
             self.handler.connectionRegistry.associate(newID, with: self.handle)
         }
 
+        @inlinable
         func retire(_ connectionID: QUICConnectionID) -> Bool {
             self.handler.connectionRegistry.retire(connectionID, from: self.handle)
         }
 
+        @inlinable
         func generateID() -> QUICConnectionID {
             self.handler.connectionIDGenerator.next()
         }
@@ -1203,7 +1248,8 @@ extension QUICHandler.RegistrarView: Sendable where Consumer: ~Copyable {}
 
 @available(anyAppleOS 27, *)
 extension QUICHandler where Consumer: ~Copyable {
-    private func makeQUICConnectionChannel(
+    @inlinable
+    internal func makeQUICConnectionChannel(
         quicConnection: SwiftNetworkQUICConnection<Consumer>,
         handle: ConnectionHandle
     ) -> QUICConnectionChannel<Consumer> {
@@ -1227,6 +1273,7 @@ extension QUICHandler where Consumer: ~Copyable {
 }
 
 /// An opaque, stable identity for a QUIC connection.
+@usableFromInline
 struct ConnectionHandle: Hashable, Sendable {
     private var rawValue: UInt64
 
@@ -1238,7 +1285,8 @@ struct ConnectionHandle: Hashable, Sendable {
         self.rawValue = rawValue
     }
 
-    fileprivate mutating func formNext() {
+    @usableFromInline
+    internal mutating func formNext() {
         self.rawValue &+= 1
     }
 

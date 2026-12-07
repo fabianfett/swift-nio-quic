@@ -12,7 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
+public import NIOCore
 
 /// The channel's view of its UDP outbound side.
 ///
@@ -22,6 +22,7 @@ import NIOCore
 /// substituted (for example, a recording double) when testing the channel in
 /// isolation. The production conformer is ``QUICHandler/ChildView``.
 @available(anyAppleOS 27, *)
+@usableFromInline
 protocol QUICTransport {
     /// Write a single addressed datagram to the UDP channel.
     func writeDatagram(_ envelope: AddressedEnvelope<ByteBuffer>, promise: EventLoopPromise<Void>?)
@@ -35,10 +36,12 @@ protocol QUICTransport {
 
 @available(anyAppleOS 27, *)
 extension QUICConnectionChannel where Consumer: ~Copyable {
+    @usableFromInline
     enum Transport: QUICTransport {
         case live(QUICHandler<Consumer>.ChildView)
         case test(any QUICTransport)
 
+        @inlinable
         func writeDatagram(_ envelope: AddressedEnvelope<ByteBuffer>, promise: EventLoopPromise<Void>?) {
             switch self {
             case .live(let transport):
@@ -48,6 +51,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
             }
         }
 
+        @inlinable
         func flush() {
             switch self {
             case .live(let transport):
@@ -57,6 +61,7 @@ extension QUICConnectionChannel where Consumer: ~Copyable {
             }
         }
 
+        @inlinable
         func read() {
             switch self {
             case .live(let transport):

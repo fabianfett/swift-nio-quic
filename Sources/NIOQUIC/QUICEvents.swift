@@ -17,11 +17,13 @@ package import NIOConcurrencyHelpers
 /// This event informs of new source connection IDs associated with the connection.
 /// It only captures connection IDs created after the initial IDs during connection establishment.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICSCIDAssociatedEvent: Sendable {
 
     /// The newly associated source connection ID.
     var scid: QUICConnectionID
 
+    @usableFromInline
     init(scid: QUICConnectionID) {
         self.scid = scid
     }
@@ -30,11 +32,13 @@ struct QUICSCIDAssociatedEvent: Sendable {
 
 /// This event informs of retired source connection IDs in this connection.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICSCIDRetiredEvent: Sendable {
 
     /// The retired source connection ID.
     var scid: QUICConnectionID
 
+    @usableFromInline
     init(scid: QUICConnectionID) {
         self.scid = scid
     }

@@ -34,9 +34,17 @@ extension NetworkDuration {
 /// Generator for IDs with a numeric value that cannot be accessed from the `ID` type. IDs are backed by
 /// a `Counter` that must conform to `FixedWidthInteger` and `Hashable`. The internal ID will
 /// overflow without an error.
+@usableFromInline
 struct OpaqueIDGenerator<T: FixedWidthInteger & Hashable> {
-    private var counter: T = 0
+    @usableFromInline
+    internal var counter: T
 
+    @inlinable
+    init() {
+        self.counter = 0
+    }
+
+    @usableFromInline
     struct ID: Hashable {
         fileprivate init(value: T) {
             self.value = value

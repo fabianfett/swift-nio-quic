@@ -12,8 +12,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOQUICHelpers
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import NIOQUICHelpers
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 #if canImport(Glibc)
 import Glibc
@@ -53,6 +53,7 @@ extension WrappedStreamStateCriticalError {
 }
 
 /// The direction to shutdown on a stream.
+@usableFromInline
 enum StreamShutdownDirection {
     case read
     case write
@@ -91,6 +92,7 @@ enum StreamShutdownDirection {
 /// For bidirectional streams, both send and receive state machines are active.
 /// For unidirectional streams, only one direction is relevant.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct QUICStreamStateMachine: ~Copyable {
 
     /// Error thrown when a transition is called in an invalid state.
@@ -195,6 +197,7 @@ struct QUICStreamStateMachine: ~Copyable {
     // MARK: - Internal Queries
 
     /// Returns `true` if the stream is connected.
+    @usableFromInline
     var isConnected: Bool {
         switch self.state {
         case .connected:
@@ -207,6 +210,7 @@ struct QUICStreamStateMachine: ~Copyable {
     }
 
     /// Returns `true` if the write side is closed (terminal, including both clean finish and reset).
+    @usableFromInline
     var isSendClosed: Bool {
         switch self.state {
         case .connected(let connected):
@@ -316,12 +320,14 @@ struct QUICStreamStateMachine: ~Copyable {
     }
 
     /// Returns `true` if the stream is connected and the write side is open.
+    @usableFromInline
     var canWrite: Bool {
         self.isConnected && !self.isSendClosed
     }
 
     /// Returns `true` if the receive side is closed (terminal, reset, stream closed,
     /// or send-only direction where there is no receive side).
+    @usableFromInline
     var isReceiveClosed: Bool {
         switch self.state {
         case .connected(let connected):
@@ -425,6 +431,7 @@ struct QUICStreamStateMachine: ~Copyable {
         }
     }
 
+    @usableFromInline
     enum StreamConnectedAction: ~Copyable {
         /// Stream is now ready — activate it.
         case activateStream
@@ -667,6 +674,7 @@ struct QUICStreamStateMachine: ~Copyable {
         self.state.consumeFinOrReset()
     }
 
+    @usableFromInline
     enum CompleteReadAction: ~Copyable {
         case nothingToReport
         case reportFin(streamFullyClosed: Bool)
@@ -675,6 +683,7 @@ struct QUICStreamStateMachine: ~Copyable {
 
     /// Called after draining read data. Checks whether the receive side has
     /// reached a terminal condition (FIN or reset) and atomically closes it.
+    @usableFromInline
     mutating func completeRead() -> CompleteReadAction {
         switch self.consumeFinOrReset() {
         case .reportFin(let streamFullyClosed):
@@ -2219,6 +2228,7 @@ extension QUICStreamPipelineStateMachine.State {
 /// when its core closes, a channel stream when its flow disconnects or the stream stops. Only an
 /// attached handle has a linkage to call, and the identifier to make the calls from.
 @available(anyAppleOS 27, *)
+@usableFromInline
 struct SwiftNetworkStreamHandle: ~Copyable {
     fileprivate enum State: ~Copyable {
         /// The stream hasn't attached to its flow yet: there is nothing to call.
@@ -2247,6 +2257,7 @@ struct SwiftNetworkStreamHandle: ~Copyable {
     ///   - identifier: The instance the stream registered, which every call is made from.
     /// - Precondition: The handle is unattached. Attaching it again, or after it detached, would
     ///   revive a stream that is torn down.
+    @usableFromInline
     mutating func attach(linkage: BaseOutboundStreamLinkage, identifier: InstanceIdentifier) {
         self.state.attach(linkage: linkage, identifier: identifier)
     }

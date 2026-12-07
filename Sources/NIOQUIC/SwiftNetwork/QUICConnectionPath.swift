@@ -12,9 +12,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Logging
-import NIOCore
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import Logging
+public import NIOCore
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 #if canImport(Darwin)
 import Darwin
@@ -32,29 +32,42 @@ import Musl
 /// the SwiftNetwork `QUICConnection` as the lower datagram protocol of this path and deals with
 /// both getting bytes in and out of it.
 @available(anyAppleOS 27, *)
+@usableFromInline
 final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: ExternalOutboundDatagramLinkage {
 
+    @usableFromInline
     typealias UpperProtocol = BaseInboundDatagramLinkage
 
     /// The endpoint information (IP, port) for this path.
+    @usableFromInline
     let remoteAddress: SocketAddress
     /// The address and port the way SwiftNetwork tells paths apart and names them in its events.
+    @usableFromInline
     let addressEndpointType: AddressEndpoint.AddressEndpointType
     /// QUIC path validation status.
+    @usableFromInline
     var isValidated: Bool
     /// After detaching the path SwiftNetwork, swift-nio-quic should keep the path until draining its outgoing packets.
-    private(set) var isDetachedBySwiftNetwork = false
+    @usableFromInline
+    internal var isDetachedBySwiftNetwork = false
 
-    private let logger: Logger
-    private var logPrefix: String
+    @usableFromInline
+    internal let logger: Logger
+    @usableFromInline
+    internal var logPrefix: String
 
     // SwiftNetwork requirements for protocol conformance
+    @usableFromInline
     internal var identifier: InstanceIdentifier
+    @usableFromInline
     internal var eventManager = ProtocolEventManager()
+    @usableFromInline
     internal var context: SwiftNetwork.NetworkContext
-    private var upperProtocol: UpperProtocol = .init()
+    @usableFromInline
+    internal var upperProtocol: UpperProtocol = .init()
 
-    private enum State {
+    @usableFromInline
+    internal enum State {
         /// Not attached to a connection yet.
         case idle
         /// Attached to the related connection.
@@ -63,13 +76,18 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
         case detached
     }
 
-    private var state: State = .idle
+    @usableFromInline
+    internal var state: State = .idle
 
-    private let framePool: FramePool
-    private var coalescer: GSOCoalescer
-    private var inputPacketQueue: FrameArray
+    @usableFromInline
+    internal let framePool: FramePool
+    @usableFromInline
+    internal var coalescer: GSOCoalescer
+    @usableFromInline
+    internal var inputPacketQueue: FrameArray
 
     /// Registers the path with `context`, which acquires the event context: must be called with none held.
+    @inlinable
     init(
         role: Role,
         remoteAddress: SocketAddress,
@@ -105,6 +123,7 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
     /// Attaches the path to the connection behind `view`, which it reports to.
     ///
     /// Precondition: The current state must be idle.
+    @inlinable
     func attach(_ view: SwiftNetworkQUICConnection<Consumer>.PathView) {
         switch self.state {
         case .idle:
@@ -115,6 +134,7 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
     }
 
     /// Log a message. Disabled in DEBUG builds.
+    @inlinable
     func log(_ logMessage: @autoclosure () -> String) {
         #if DEBUG
         let message = logMessage()
@@ -124,21 +144,25 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
 
     // Called from SwiftNetworkQUICConnection to notify the stack that there are inbound packets available.
     // This function is important for getting data into the stack
+    @inlinable
     func invokeInputAvailable(in eventContext: inout NetworkContext.EventContext) {
         self.upperProtocol.deliverInboundDataAvailableEvent(from: self.identifier, in: &eventContext)
     }
 
     /// Notify SwiftNetwork that the path is gone.
+    @inlinable
     func invokeDisconnected(in eventContext: inout NetworkContext.EventContext) {
         self.upperProtocol.deliverDisconnectedEvent(error: nil, from: self.identifier, in: &eventContext)
     }
 
     // MARK: - Inbound
 
+    @inlinable
     var hasQueuedInboundPackets: Bool {
         !self.inputPacketQueue.isEmpty
     }
 
+    @inlinable
     func enqueueInboundPacket(_ packet: NIOCore.ByteBuffer) {
         switch self.state {
         case .idle, .attached:
@@ -152,6 +176,7 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
         }
     }
 
+    @inlinable
     func drainInboundFrames(maximumDatagramCount: Int) -> FrameArray? {
         if self.inputPacketQueue.count == 0 {
             return nil
@@ -159,25 +184,30 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
         return self.inputPacketQueue.drainArray(maximumFrameCount: maximumDatagramCount)
     }
 
+    @inlinable
     func finalizeQueuedInboundFramesAsFailed() {
         self.inputPacketQueue.finalizeAllFramesAsFailed()
     }
 
     // MARK: - Outbound
 
+    @inlinable
     var hasQueuedOutboundData: Bool {
         !self.coalescer.isEmpty
     }
 
+    @inlinable
     func appendOutboundFrames(_ frames: consuming FrameArray) {
         self.coalescer.append(frames: frames)
     }
 
+    @inlinable
     func finalizeQueuedOutboundFramesAsFailed() {
         self.coalescer.finalizeAllFramesAsFailed()
     }
 
     /// Writes every packet queued for sending on this path to `transport`.
+    @inlinable
     func drainPacketsToSend(to transport: some QUICTransport) {
         while let packet = self.coalescer.next() {
             transport.writeDatagram(packet, promise: nil)
@@ -191,6 +221,7 @@ final class QUICConnectionPath<Consumer: QUICStreamConsumer & ~Copyable>: Extern
     ///
     /// The framework releases the path itself from above, through `teardown(in:)`, when the QUIC
     /// instance destroys its path for it.
+    @inlinable
     func detach() {
         self.state = .detached
         // SwiftNetwork's path holds this path as its lower protocol, so drop the reference back to it.
@@ -205,10 +236,12 @@ extension QUICConnectionPath: ProtocolInstance where Consumer: ~Copyable {}
 extension QUICConnectionPath where Consumer: ~Copyable {
     // The framework's answer for its own lower protocols: connected once this path delivered its
     // connected event, and no longer once it delivered its disconnected event or was released.
+    @usableFromInline
     func protocolIsConnected(in eventContext: inout NetworkContext.EventContext) -> Bool {
         self.identifier.isConnected(in: &eventContext)
     }
 
+    @usableFromInline
     func getMetrics(
         requestedNetworkMetric: SwiftNetwork.RequestedNetworkMetrics,
         for instance: InstanceIdentifier,
@@ -217,6 +250,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         nil
     }
 
+    @usableFromInline
     func getMetadata<P>(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -224,6 +258,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         nil
     }
 
+    @inlinable
     func disconnect(
         error: SwiftNetwork.NetworkError?,
         for instance: InstanceIdentifier,
@@ -233,6 +268,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         self.upperProtocol.deliverDisconnectedEvent(error: error, from: self.identifier, in: &eventContext)
     }
 
+    @inlinable
     func handleApplicationEvent(
         event: SwiftNetwork.ApplicationEvent,
         for instance: InstanceIdentifier,
@@ -241,11 +277,13 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         log("application event: \(event)")
     }
 
+    @inlinable
     func connect(for instance: InstanceIdentifier, in eventContext: inout NetworkContext.EventContext) {
         log("received connect")
         self.upperProtocol.deliverConnectedEvent(from: self.identifier, in: &eventContext)
     }
 
+    @usableFromInline
     func invokeAttachUpperProtocol(
         _ upperProtocol: BaseInboundDatagramLinkage,
         remote: SwiftNetwork.Endpoint?,
@@ -257,6 +295,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         self.upperProtocol = upperProtocol
     }
 
+    @inlinable
     func detach(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -274,6 +313,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
         }
     }
 
+    @usableFromInline
     func teardown(in eventContext: inout NetworkContext.EventContext) {
         // Nothing to release beyond what `detach` deliberately keeps.
         // Just unregister the event manager as it traps when it's released.
@@ -281,6 +321,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
     }
 
     // Gets the inbound packets queued by `enqueueInboundPacket(_:)`.
+    @inlinable
     func receiveDatagrams(
         maximumDatagramCount: Int,
         for instance: InstanceIdentifier,
@@ -290,6 +331,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
     }
 
     // Allocates storage for a default frame array to be filled with data
+    @inlinable
     func getDatagramsToSend(
         maximumDatagramCount: Int,
         minimumDatagramSize: Int,
@@ -307,6 +349,7 @@ extension QUICConnectionPath where Consumer: ~Copyable {
     }
 
     // Queues the datagram frames for sending and tells the connection about them.
+    @inlinable
     func sendDatagrams(
         _ datagrams: consuming SwiftNetwork.FrameArray,
         from instance: InstanceIdentifier,

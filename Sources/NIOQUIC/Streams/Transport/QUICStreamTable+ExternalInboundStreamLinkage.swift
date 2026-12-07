@@ -12,7 +12,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOQUICHelpers
+public import NIOQUICHelpers
 @_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 /// `QUICStreamTable` is the single `ExternalInboundStreamLinkage` for every stream it hosts.
@@ -27,18 +27,18 @@ import NIOQUICHelpers
 /// requirement of a public/`@_spi` protocol from another module must be at least as visible as
 /// the conforming type.
 @available(anyAppleOS 27, *)
-@_spi(ProtocolProvider)
 extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyable {
-    @usableFromInline
+    @inlinable
     var identifier: InstanceIdentifier {
         self._pendingAttachIdentifier
     }
 
-    private func handle(for instance: InstanceIdentifier) -> QUICStreamHandle? {
+    @inlinable
+    internal func handle(for instance: InstanceIdentifier) -> QUICStreamHandle? {
         self._byFlowIdentifier[instance]
     }
 
-    @usableFromInline
+    @inlinable
     func invokeAttachLowerProtocol(
         _ lowerProtocol: BaseOutboundStreamLinkage,
         remote: Endpoint?,
@@ -61,13 +61,13 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         self._pendingAttachLinkage = lowerProtocol
     }
 
-    @usableFromInline
+    @inlinable
     func handleConnectedEvent(for instance: InstanceIdentifier, in eventContext: inout NetworkContext.EventContext) {
         guard let handle = self.handle(for: instance) else { return }
         self.streamConnected(handle, in: &eventContext)
     }
 
-    @usableFromInline
+    @inlinable
     func handleDisconnectedEvent(
         error: NetworkError?,
         for instance: InstanceIdentifier,
@@ -77,7 +77,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         self.streamDisconnected(handle, error: error)
     }
 
-    @usableFromInline
+    @inlinable
     func handleNetworkProtocolEvent(
         event: NetworkProtocolEvent,
         for instance: InstanceIdentifier,
@@ -87,7 +87,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         // stream's, so there is nothing to do here.
     }
 
-    @usableFromInline
+    @inlinable
     func handleInboundDataAvailableEvent(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -96,7 +96,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         self.markReady(handle: handle, events: .readable)
     }
 
-    @usableFromInline
+    @inlinable
     func handleOutboundRoomAvailableEvent(
         for instance: InstanceIdentifier,
         in eventContext: inout NetworkContext.EventContext
@@ -105,7 +105,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         self.markReady(handle: handle, events: .writable)
     }
 
-    @usableFromInline
+    @inlinable
     func handleInboundAbortedEvent(
         error: NetworkError?,
         for instance: InstanceIdentifier,
@@ -120,7 +120,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         }
     }
 
-    @usableFromInline
+    @inlinable
     func handleOutboundAbortedEvent(
         error: NetworkError?,
         for instance: InstanceIdentifier,
@@ -135,7 +135,8 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         }
     }
 
-    private static func applicationErrorCode(_ error: NetworkError?) -> QUICApplicationErrorCode? {
+    @inlinable
+    internal static func applicationErrorCode(_ error: NetworkError?) -> QUICApplicationErrorCode? {
         switch error?.quicApplicationError {
         case .some(let code) where code >= 0:
             return QUICApplicationErrorCode(UInt64(code))

@@ -12,8 +12,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-import NIOCore
-@_spi(Essentials) @_spi(ProtocolProvider) import SwiftNetwork
+public import NIOCore
+@_spi(Essentials) @_spi(ProtocolProvider) public import SwiftNetwork
 
 #if canImport(Glibc)
 import Glibc
@@ -26,6 +26,7 @@ import Darwin
 @available(anyAppleOS 27, *)
 extension SocketAddress {
     /// Returns an `Endpoint` created from this `SocketAddress`.
+    @usableFromInline
     func toEndpoint() -> Endpoint {
         switch self {
         case .v4(let addr):
@@ -63,6 +64,7 @@ extension SocketAddress {
 
     /// The address and port of this `SocketAddress` in SwiftNetwork's terms, which is how SwiftNetwork tells paths
     /// apart. Unlike ``toAddressEndpoint()``, this doesn't allocate an `Endpoint`.
+    @usableFromInline
     var addressEndpointType: AddressEndpoint.AddressEndpointType {
         switch self {
         case .v4(let addr):

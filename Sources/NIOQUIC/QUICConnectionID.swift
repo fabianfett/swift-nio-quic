@@ -78,12 +78,14 @@ public struct QUICConnectionID: CustomStringConvertible, Sendable {
     }
 
     /// The bytes of the connection ID.
+    @usableFromInline
     var bytes: InlineArray<20, UInt8>
 
     /// The storage for the length of the bytes of the connection ID.
     var _length: UInt8
 
     /// The length of the bytes of the connection ID.
+    @usableFromInline
     var length: Int {
         get {
             Int(self._length)
@@ -143,7 +145,7 @@ public struct QUICConnectionID: CustomStringConvertible, Sendable {
     }
 
     /// Invokes the given closure with a pointer to the bytes of the connection ID.
-    @usableFromInline
+    @inlinable
     func withUnsafeBufferPointer<ReturnType>(
         _ body: (UnsafeBufferPointer<UInt8>) throws -> ReturnType
     ) rethrows -> ReturnType {

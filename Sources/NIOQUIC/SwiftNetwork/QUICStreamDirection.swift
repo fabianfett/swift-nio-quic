@@ -13,6 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 /// The direction of a QUIC stream.
+@usableFromInline
 enum QUICStreamDirection: Hashable {
     /// Bidirectional stream (both send and receive).
     case bidirectional
