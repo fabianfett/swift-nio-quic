@@ -104,6 +104,53 @@ final class SendableAddress: Sendable {
     }
 }
 
+/// Creates a ``QUICHandler``'s connections.
+///
+/// A connection hands its linkages to SwiftNetwork as existentials of types generic over the
+/// consumer, e.g. `QUICConnectionPath<Consumer>` as `any ExternalOutboundDatagramLinkage`. A
+/// module only gives such a conformance a specialized witness table if it forms one of these
+/// existentials in code it specializes before it specializes witness tables, and everything the
+/// handler reaches through its own specialized witness tables (`channelRead` included) is
+/// specialized only after that. The handler's `@inlinable` initializer creates this closure, so the
+/// module creating the handler specializes the connections, and the existentials they form, ahead
+/// of time.
+@available(anyAppleOS 27, *)
+@usableFromInline
+struct QUICConnectionFactory<Consumer: QUICStreamConsumer & ~Copyable> {
+    @usableFromInline
+    let make:
+        (
+            _ configuration: QUICConfiguration,
+            _ sourceConnectionID: QUICConnectionID,
+            _ statelessResetTokenGenerator: any QUICStatelessResetToken.Generator,
+            _ serverName: String,
+            _ localAddress: SocketAddress,
+            _ remoteAddress: SocketAddress,
+            _ eventLoop: any EventLoop,
+            _ mode: SwiftNetworkQUICConnection<Consumer>.Mode,
+            _ logger: Logger,
+            _ usesStreamTable: Bool
+        ) throws -> SwiftNetworkQUICConnection<Consumer>
+
+    @inlinable
+    init() {
+        self.make = {
+            try SwiftNetworkQUICConnection(
+                configuration: $0,
+                sourceConnectionID: $1,
+                statelessResetTokenGenerator: $2,
+                serverName: $3,
+                localAddress: $4,
+                remoteAddress: $5,
+                eventLoop: $6,
+                mode: $7,
+                logger: $8,
+                usesStreamTable: $9
+            )
+        }
+    }
+}
+
 /// A wrapper around the objects and state we need to keep track of and access a QUIC connection in SwiftNetwork.
 /// Holds the references required to access QUIC connections and streams
 @available(anyAppleOS 27, *)
@@ -308,6 +355,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///     - remoteAddress: The socket address of the peer.
     ///     - eventLoop:  EventLoop to schedule events on inside of SwiftQUIC
     ///     - logger: Logger to log events
+    ///     - connectionFactory: Creates the connection.
     static func client(
         configuration: QUICConfiguration,
         sourceConnectionID: QUICConnectionID,
@@ -318,7 +366,8 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         remoteAddress: SocketAddress,
         eventLoop: any EventLoop,
         logger: Logger,
-        usesStreamTable: Bool = false
+        usesStreamTable: Bool = false,
+        connectionFactory: QUICConnectionFactory<Consumer> = QUICConnectionFactory()
     ) throws -> SwiftNetworkQUICConnection<Consumer> {
         // TODO: Verify that the serverName is always required and reflect that in the type system.
         // See also: https://github.com/apple/swift-nio-quic/issues/6
@@ -326,17 +375,17 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
             throw QUICError.tlsConfigurationIncomplete
         }
 
-        return try SwiftNetworkQUICConnection(
-            configuration: configuration,
-            sourceConnectionID: sourceConnectionID,
-            statelessResetTokenGenerator: statelessResetTokenGenerator,
-            serverName: serverName,
-            localAddress: localAddress,
-            remoteAddress: remoteAddress,
-            eventLoop: eventLoop,
-            mode: .client(asyncVerifier),
-            logger: logger,
-            usesStreamTable: usesStreamTable
+        return try connectionFactory.make(
+            configuration,
+            sourceConnectionID,
+            statelessResetTokenGenerator,
+            serverName,
+            localAddress,
+            remoteAddress,
+            eventLoop,
+            .client(asyncVerifier),
+            logger,
+            usesStreamTable
         )
     }
 
@@ -356,6 +405,7 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
     ///     - remoteAddress: The socket address of the peer.
     ///     - logger: Logger to log events
     ///     - eventLoop:  EventLoop to schedule events on inside of SwiftQUIC
+    ///     - connectionFactory: Creates the connection.
     @inlinable
     static func server(
         configuration: QUICConfiguration,
@@ -366,23 +416,24 @@ final class SwiftNetworkQUICConnection<Consumer: QUICStreamConsumer & ~Copyable>
         remoteAddress: SocketAddress,
         logger: Logger,
         eventLoop: any EventLoop,
-        usesStreamTable: Bool = false
+        usesStreamTable: Bool = false,
+        connectionFactory: QUICConnectionFactory<Consumer> = QUICConnectionFactory()
     ) throws -> SwiftNetworkQUICConnection {
         guard let serverName = configuration.serverName else {
             throw QUICError.tlsConfigurationIncomplete
         }
 
-        return try SwiftNetworkQUICConnection(
-            configuration: configuration,
-            sourceConnectionID: sourceConnectionID,
-            statelessResetTokenGenerator: statelessResetTokenGenerator,
-            serverName: serverName,
-            localAddress: localAddress,
-            remoteAddress: remoteAddress,
-            eventLoop: eventLoop,
-            mode: .server(authenticator),
-            logger: logger,
-            usesStreamTable: usesStreamTable
+        return try connectionFactory.make(
+            configuration,
+            sourceConnectionID,
+            statelessResetTokenGenerator,
+            serverName,
+            localAddress,
+            remoteAddress,
+            eventLoop,
+            .server(authenticator),
+            logger,
+            usesStreamTable
         )
     }
 

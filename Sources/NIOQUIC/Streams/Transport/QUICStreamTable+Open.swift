@@ -48,7 +48,7 @@ extension QUICStreamTable where Consumer: ~Copyable {
             try self.callouts.callFramework { () throws(NetworkError) in
                 try opener.attach(
                     isUnidirectional: type.isUnidirectional,
-                    upperProtocol: BaseInboundStreamLinkage(external: self)
+                    upperProtocol: self.makeLinkage(self)
                 )
                 // Take linkage here to ensure it is not overwritten by a callout
                 // in the queue that runs at the end of `callFramework`.

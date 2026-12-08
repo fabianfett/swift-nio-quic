@@ -119,6 +119,16 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
     @usableFromInline
     let anchor: EventContextAnchor
 
+    /// Wraps the table in the upper linkage of the stream being attached:
+    /// `BaseInboundStreamLinkage(external:)`.
+    ///
+    /// The `@inlinable` initializer creates it, so that the module that specializes the table
+    /// forms the table's `ExternalInboundStreamLinkage` existential in code that it specializes
+    /// before it specializes witness tables, and so gives the conformance a specialized witness
+    /// table. See ``QUICConnectionFactory``.
+    @usableFromInline
+    let makeLinkage: (QUICStreamTable<Consumer>) -> BaseInboundStreamLinkage
+
     /// Creates a table. Must be called with no event context held: it registers the table's anchor.
     @inlinable
     init(role: Role, context: NetworkContext, callouts: QUICCallouts) {
@@ -138,6 +148,7 @@ final class QUICStreamTable<Consumer: QUICStreamConsumer & ~Copyable> {
         self.context = context
         self.callouts = callouts
         self.anchor = EventContextAnchor(context: context)
+        self.makeLinkage = { BaseInboundStreamLinkage(external: $0) }
     }
 
     deinit {

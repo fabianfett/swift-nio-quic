@@ -50,7 +50,7 @@ extension QUICStreamTable: ExternalInboundStreamLinkage where Consumer: ~Copyabl
         // up in QUIC. `identifier` still reports this stream's, so this linkage equals the one the
         // flow was created with.
         try lowerProtocol.invokeAttachUpperProtocol(
-            BaseInboundStreamLinkage(external: self),
+            self.makeLinkage(self),
             remote: remote,
             local: local,
             parameters: parameters,
